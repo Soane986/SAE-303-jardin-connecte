@@ -1,44 +1,691 @@
-body { margin: 0; font-family: system-ui, sans-serif; }
+/* =====================================================================
+   UVEA · style commun (DA de la maquette Figma)
+   Titres : Tagesschrift · Texte : Inter
+   ===================================================================== */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Tagesschrift&display=swap');
 
-/* ---------- Tableau de bord ---------- */
-.dashboard { background: #f3f6f2; color: #14201a; }
-.entete {
-  position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  padding: 12px 16px; background: #fff; box-shadow: 0 1px 0 #dfe6e0;
+:root {
+  --fond: #f3f5f0;
+  --texte: #16211a;
+  --gris: #66706a;
+  --vert: #1f7a4c;
+  --vert-vif: #2e9e5b;
+  --vert-fonce: #006127;
+  --vert-pale: #e3f0e7;
+  --menthe: #cde8d7;
+  --bord: #e1e5de;
+  --sec: #d9822b;
+  --humide: #2b7bd9;
+  --inconnu: #9aa39d;
+  --ombre: 0 2px 8px rgba(23, 33, 26, .06);
+  --titre: 'Tagesschrift', Georgia, serif;
 }
-.entete h1 { margin: 0; font-size: clamp(18px, 4vw, 26px); }
-.bouton-ar {
-  flex: none; padding: 10px 18px; border-radius: 999px; background: #1f7a4d; color: #fff;
-  font-weight: 700; text-decoration: none;
-}
-.grille {
-  display: grid; gap: 12px; padding: 16px;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
-}
-.carte { padding: 12px 16px; border-radius: 12px; background: #fff; border-left: 6px solid #9db3a5; }
-.carte h2 { margin: 0 0 6px; font-size: 17px; }
-.carte p { margin: 2px 0; }
-.carte[data-sol="dry"] { border-left-color: #d9822b; }
-.carte[data-sol="wet"] { border-left-color: #2b7bd9; }
-.carte[data-sol="ok"] { border-left-color: #1f7a4d; }
 
-/* ---------- Mode AR ---------- */
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { font-family: 'Inter', system-ui, sans-serif; color: var(--texte); background: var(--fond); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; cursor: pointer; }
+h1, h2, h3, p { margin: 0; }
+img { display: block; max-width: 100%; }
+
+.logo-texte { font-family: var(--titre); font-weight: 400; }
+
+/* Frise zigzag animée (à côté des titres) */
+.frise-anim {
+  display: inline-block; width: 120px; height: 16px; vertical-align: middle;
+  background: url(img/deco-motif.svg) repeat-x 0 0 / auto 100%;
+  animation: defile 1.4s linear infinite;
+}
+@keyframes defile { to { background-position-x: calc(var(--h, 16px) * 1.00176); } }
+@media (prefers-reduced-motion: reduce) { .frise-anim, .carte-ar::before { animation: none; } }
+
+/* Transitions entre pages (Chrome, Edge, Safari 18) : fondu léger */
+@view-transition { navigation: auto; }
+/* Retour au tableau de bord depuis l'AR : Move in par le haut, Ease out 300 ms (comme dans Figma) */
+@keyframes arrive-du-haut { from { transform: translateY(-100%); } to { transform: none; } }
+body.depuis-ar .page { animation: arrive-du-haut .3s ease-out; }
+
+/* ---------- Pastilles / boutons ---------- */
+.en-direct {
+  display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 99px;
+  background: #fff; color: var(--vert); font-size: 12px; font-weight: 600;
+}
+.point { width: 8px; height: 8px; border-radius: 50%; background: var(--vert-vif); flex: none; }
+[data-sol="dry"] .point, .point[data-sol="dry"] { background: var(--sec); }
+[data-sol="wet"] .point, .point[data-sol="wet"] { background: var(--humide); }
+[data-sol="unknown"] .point, .point[data-sol="unknown"] { background: var(--inconnu); }
+.en-direct .point { animation: pulse 2s infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+
+.bouton-principal {
+  display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; padding: 0 20px;
+  border: 0; border-radius: 14px; background: var(--vert); color: #fff; font-weight: 600; font-size: 16px;
+}
+.bouton-principal:hover { background: #196640; }
+
+.pilule {
+  display: inline-flex; align-items: center; gap: 6px; height: 39px; padding: 0 16px; border-radius: 99px; border: 0;
+  font-size: 14px; font-weight: 600; box-shadow: 0 2px 10px rgba(0, 0, 0, .12);
+}
+.pilule.sombre { background: #16211a; color: #fff; }
+.pilule.claire { background: #fff; color: var(--texte); }
+
+/* =====================================================================
+   Mise en page : onglets en bas (téléphone) / barre latérale (ordinateur)
+   ===================================================================== */
+.app { min-height: 100vh; padding-bottom: 96px; }
+.navigation {
+  position: fixed; z-index: 10; left: 0; right: 0; bottom: 0; height: 82px;
+  display: flex; justify-content: space-around; align-items: flex-start; padding-top: 10px;
+  background: #fff; box-shadow: 0 -1px 0 var(--bord);
+}
+.navigation .marque, .navigation .encart-tracker { display: none; }
+.onglet { display: flex; flex-direction: column; align-items: center; gap: 4px; color: #66706b; font-size: 11px; font-weight: 500; padding: 4px 24px; }
+.onglet svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+.onglet.actif { color: var(--vert-fonce); }
+
+.page { padding: 51px 27px 24px; max-width: 1180px; margin: 0 auto; }
+
+@media (min-width: 960px) {
+  .app { display: grid; grid-template-columns: 264px 1fr; padding-bottom: 0; }
+  .navigation {
+    position: sticky; top: 0; height: 100vh; flex-direction: column; justify-content: flex-start; align-items: stretch;
+    gap: 6px; padding: 40px 28px 32px; box-shadow: 1px 0 0 var(--bord);
+  }
+  .navigation .marque { display: block; margin-bottom: 34px; }
+  .marque .logo-texte { font-size: 30px; }
+  .marque .deco { display: inline-block; width: 100px; margin-left: 8px; }
+  .marque small { display: block; color: var(--gris); font-size: 14px; margin-top: 2px; }
+  .onglet { flex-direction: row; gap: 12px; padding: 11px 14px; border-radius: 12px; font-size: 15px; }
+  .onglet svg { width: 22px; height: 22px; }
+  .onglet.actif { background: var(--vert-pale); font-weight: 600; }
+  .onglet:not(.actif):hover { background: var(--fond); }
+  .navigation .encart-tracker {
+    display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin-top: auto;
+    padding: 14px 16px 16px; border-radius: 16px; background: var(--fond);
+  }
+  .encart-tracker small { color: var(--gris); font-size: 12px; font-weight: 500; }
+  .encart-tracker .logo-texte { font-size: 28px; line-height: 1; }
+  .page { padding: 44px 56px 56px; width: 100%; }
+}
+
+/* =====================================================================
+   Tableau de bord
+   ===================================================================== */
+.entete-page { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 13px; }
+.entete-page h1 { font-family: var(--titre); font-weight: 400; font-size: 30px; line-height: 1.1; }
+.entete-page .deco { display: inline-block; width: 120px; margin-left: 4px; vertical-align: middle; }
+.entete-page p { color: var(--gris); font-size: 14px; margin-top: 2px; }
+.titre-ordi { display: none; }
+
+/* ---------- Grille du tableau de bord ---------- */
+.bord { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tuile {
+  position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 16px;
+  border-radius: 20px; background: #fff; box-shadow: var(--ombre); transition: transform .15s ease, box-shadow .15s ease;
+}
+/* toutes les cartes du tableau de bord se soulèvent avec une ombre au survol */
+.tuile:hover, .carte-plante:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(23, 33, 26, .12); }
+/* sur téléphone (pas de souris) : le même effet quand on appuie sur la carte */
+.tuile:active, .carte-plante:active, .tuile.appuye, .carte-plante.appuye { transform: translateY(-3px) scale(.985); box-shadow: 0 10px 24px rgba(23, 33, 26, .16); }
+.tuile, .carte-plante { -webkit-tap-highlight-color: transparent; }
+.tuile h2, .t-tete { font-size: 14px; font-weight: 600; }
+.t-tete { font-weight: 500; }
+.t-ligne { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.t-ligne small { font-size: 11px; color: var(--gris); }
+.t-gros { font-size: 26px; font-weight: 700; line-height: 1.15; white-space: nowrap; }
+.t-pied { display: flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 500; color: var(--vert); margin-top: auto; }
+.t-note { display: flex; flex-direction: column; font-size: 11px; color: var(--gris); }
+.t-note strong { font-size: 18px; color: var(--texte); }
+.ico { width: 18px; height: 18px; border-radius: 5px; background: #e3eee6; display: grid; place-items: center; flex: none; }
+.ico svg { width: 11px; height: 11px; fill: none; stroke: var(--vert); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+
+/* État du massif : grande carte verte avec la jauge dedans */
+.t-etat { grid-column: span 2; color: #fff; background: radial-gradient(circle at 35% 30%, rgba(255,255,255,.18), transparent 50%), linear-gradient(160deg, #2f9d63 0%, #1d6b43 100%); }
+.t-etat .t-gros { font-size: 30px; }
+.t-etat .t-pied { color: var(--menthe); margin-top: 0; }
+.t-etat .ico { background: rgba(255, 255, 255, .18); }
+.t-etat .ico svg { stroke: #fff; }
+.arc { position: relative; width: 100%; max-width: 230px; margin: 8px auto 0; }
+.arc svg { display: block; width: 100%; overflow: visible; }
+.arc path { fill: none; stroke-width: 22; stroke-linecap: butt; }
+.arc .fond { stroke: rgba(255, 255, 255, .16); }
+.arc .seg { stroke-dasharray: 0 100; transition: stroke-dasharray .8s ease, stroke-dashoffset .8s ease; }
+.arc .correct { stroke: #fff; }
+.arc .surveiller { stroke: #cfe5d6; }
+.arc .alerte { stroke: #0d4f2d; }
+.arc .valeur { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; }
+.arc .valeur strong { display: block; font-size: 28px; font-weight: 700; }
+.arc .valeur small { font-size: 10px; color: var(--menthe); }
+.legende { display: flex; justify-content: center; gap: 14px; margin: 6px 0 0; padding: 0; list-style: none; font-size: 10px; color: var(--menthe); }
+.legende li { display: flex; align-items: center; gap: 5px; }
+.legende .pt { width: 10px; height: 10px; border-radius: 50%; }
+.legende .correct { background: #fff; }
+.legende .surveiller { background: #cfe5d6; }
+.legende .alerte { background: #0d4f2d; }
+
+/* Humidité avec la courbe des 24 h */
+.t-humidite { grid-column: span 2; }
+.courbe { flex: 1; height: 40px; min-width: 60px; }
+.courbe polyline { fill: none; stroke: #1d5c38; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+
+/* Température : carte vert foncé */
+.t-temperature { color: #fff; background: linear-gradient(160deg, #145c37 0%, #0b3d23 100%); }
+.t-temperature .t-pied { color: var(--menthe); }
+.t-temperature .ico { background: rgba(255, 255, 255, .14); }
+.t-temperature .ico svg { stroke: #fff; }
+
+/* Humidité de la semaine */
+.t-semaine { grid-column: span 2; }
+.barres { flex: 1; display: flex; gap: 10px; align-items: stretch; margin-top: 8px; min-height: 120px; }
+.colonne { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; }
+.colonne .barre { position: relative; width: 100%; max-width: 34px; border-radius: 99px; background: #6fc48e; transition: height .8s ease; }
+.colonne:nth-child(odd) .barre { background: #2a8a55; }
+.colonne .barre.aujourdhui { background: #0d4f2d; }
+.colonne .barre.vide { background: repeating-linear-gradient(135deg, #fff 0 4px, #b9c0b8 4px 5.5px); border: 1px solid #c9cfc7; }
+.colonne .bulle {
+  position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 2px 6px; border-radius: 5px;
+  background: #fff; border: 1px solid var(--bord); font-size: 9px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .2s;
+}
+.colonne .barre.aujourdhui .bulle, .colonne:hover .bulle { opacity: 1; }
+.colonne .jour { font-size: 10px; color: var(--gris); }
+
+/* Mode AR : vagues qui bougent */
+.t-ar { grid-column: span 2; color: #fff; align-items: flex-start; background: linear-gradient(135deg, #1d6b43 0%, #0d4f2d 100%); }
+.t-ar > * { position: relative; }
+.t-ar::before {
+  content: ''; position: absolute; inset: -30% -30% -60% -10%;
+  background: repeating-radial-gradient(ellipse at 100% 100%, transparent 0 18px, rgba(255,255,255,.07) 18px 19.5px);
+  animation: ondes 5s ease-in-out infinite alternate;
+}
+@keyframes ondes { from { transform: translate(0, 0) scale(1); } to { transform: translate(-18px, -10px) scale(1.08); } }
+.t-ar small { font-size: 13px; color: var(--menthe); font-weight: 500; }
+.t-ar h2 { font-family: var(--titre); font-weight: 400; font-size: 28px; line-height: 1.1; }
+.t-ar p { font-size: 12px; color: var(--menthe); }
+.bouton-blanc { display: inline-flex; align-items: center; gap: 8px; margin-top: 4px; padding: 9px 16px; border-radius: 99px; background: #fff; color: var(--texte); font-size: 13px; font-weight: 600; }
+.bouton-blanc svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.t-ar:hover .bouton-blanc { background: var(--vert-pale); }
+
+/* Vent : boussole */
+.boussole { display: grid; place-items: center; flex: 1; }
+.boussole svg { width: 100%; max-width: 150px; }
+.boussole text { fill: #fff; font: 600 17px 'Inter', sans-serif; text-anchor: middle; }
+/* la flèche se place directement sur la direction du vent, sans animation */
+#fleche-vent { transition: none; }
+.t-vent .t-note { align-items: flex-end; text-align: right; }
+
+/* UV */
+.jauge-uv { height: 16px; border-radius: 99px; background: #6fc48e; overflow: hidden; margin-top: 6px; }
+.jauge-uv .rempli { height: 100%; width: 0; border-radius: 99px; background: #0d4f2d; transition: width .8s ease; min-width: 16px; }
+.graduation { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; }
+
+/* Arrosage (conseil calculé) */
+.arrosage { display: flex; align-items: center; gap: 14px; flex: 1; }
+.goutte { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; flex: none; background: var(--vert-pale); }
+.goutte svg { width: 26px; height: 26px; fill: var(--vert); }
+.t-arrosage[data-besoin="oui"] .goutte { background: #fbeedf; }
+.t-arrosage[data-besoin="oui"] .goutte svg { fill: var(--sec); animation: goutte 1.6s ease-in-out infinite; }
+@keyframes goutte { 50% { transform: translateY(3px); } }
+.arrosage strong { font-size: 16px; }
+.arrosage p { font-size: 12px; color: var(--gris); margin-top: 2px; line-height: 1.45; }
+
+/* Météo : soleil / lune / nuages / pluie + horloge */
+.t-meteo { align-items: center; text-align: center; color: #fff; background: linear-gradient(180deg, #5fb7e5 0%, #9ed3ef 100%); transition: background .6s; }
+.t-meteo[data-ciel="lune"] { background: linear-gradient(180deg, #0b2a3d 0%, #1d4a5e 100%); }
+.t-meteo[data-ciel="nuage"] { background: linear-gradient(180deg, #8fa3ad 0%, #c3d0d6 100%); }
+.t-meteo[data-ciel="pluie"] { background: linear-gradient(180deg, #4f6470 0%, #7d929c 100%); }
+.ciel { position: relative; width: 84px; height: 84px; margin: 2px auto 0; flex: none; }
+.ciel svg { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+.soleil circle { fill: #ffd84a; }
+.soleil .rayons { stroke: #ffd84a; stroke-width: 4; stroke-linecap: round; transform-origin: 32px 32px; animation: tourne 12s linear infinite; }
+.lune path { fill: #f3efd9; }
+.lune .etoile { fill: #fff; animation: scintille 2.4s ease-in-out infinite; }
+.lune .e2 { animation-delay: .8s; } .lune .e3 { animation-delay: 1.6s; }
+.nuage path { fill: #fff; animation: flotte 4s ease-in-out infinite alternate; }
+.gouttes { position: absolute; left: 22px; right: 22px; top: 52px; height: 30px; display: none; }
+.gouttes i { position: absolute; top: 0; width: 3px; height: 9px; border-radius: 3px; background: #dff1ff; animation: pluie 1s linear infinite; }
+.gouttes i:nth-child(1) { left: 2px; } .gouttes i:nth-child(2) { left: 14px; animation-delay: .25s; }
+.gouttes i:nth-child(3) { left: 26px; animation-delay: .5s; } .gouttes i:nth-child(4) { left: 36px; animation-delay: .75s; }
+[data-ciel="soleil"] .soleil, [data-ciel="lune"] .lune, [data-ciel="nuage"] .nuage, [data-ciel="pluie"] .nuage { display: block; }
+[data-ciel="nuage"] .soleil { display: block; transform: translate(14px, -12px) scale(.7); }
+[data-ciel="pluie"] .gouttes { display: block; }
+[data-ciel="pluie"] .nuage path { fill: #e8eef1; }
+@keyframes tourne { to { transform: rotate(360deg); } }
+@keyframes scintille { 50% { opacity: .2; } }
+@keyframes flotte { to { transform: translateX(4px); } }
+@keyframes pluie { from { transform: translateY(0); opacity: 1; } to { transform: translateY(22px); opacity: 0; } }
+.horloge { font-size: 30px; font-weight: 700; letter-spacing: .02em; font-variant-numeric: tabular-nums; }
+.t-meteo .t-note { color: rgba(255, 255, 255, .9); align-items: center; gap: 1px; }
+.t-meteo .t-note span:first-child { font-size: 13px; font-weight: 600; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .soleil .rayons, .lune .etoile, .nuage path, .gouttes i, .goutte svg { animation: none; } }
+
+/* Pluie : camembert */
+.camembert { width: 100%; max-width: 130px; margin: 0 auto; transform: rotate(-90deg); }
+.camembert .fond { fill: none; stroke: #6fc48e; stroke-width: 21; }
+.camembert .part { fill: none; stroke: #0d4f2d; stroke-width: 21; stroke-dasharray: 0 100; transition: stroke-dasharray .8s ease; }
+.t-pluie .t-note { align-items: flex-end; text-align: right; }
+
+.t-vent, .t-pluie, .t-meteo { min-height: 210px; }
+.t-uv, .t-arrosage { grid-column: span 2; }
+
+/* Mes plantes */
+.section-titre { display: flex; justify-content: space-between; align-items: center; margin-top: 22px; }
+.section-titre h2 { font-family: var(--titre); font-weight: 400; font-size: 30px; white-space: nowrap; }
+.section-titre .deco { width: 84px; vertical-align: middle; }
+.section-titre .compte { color: var(--vert); font-weight: 600; font-size: 13px; }
+.sous-titre { color: var(--gris); font-size: 12px; margin: 2px 0 15px; }
+
+.filtres { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 15px; }
+.filtre {
+  padding: 8px 14px; border-radius: 99px; border: 1px solid var(--bord); background: #fff;
+  font-size: 13px; font-weight: 600; color: var(--texte);
+}
+.filtre[aria-pressed="true"] { background: var(--vert); border-color: var(--vert); color: #fff; }
+
+.grille { display: grid; gap: 15px 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
+.carte-plante {
+  display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 18px; background: #fff; box-shadow: var(--ombre);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.carte-plante:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(23, 33, 26, .1); }
+.carte-plante[hidden] { display: none; }
+.carte-plante .visuel { aspect-ratio: 152 / 92; border-radius: 12px; background: var(--vert-pale); overflow: hidden; display: grid; place-items: center; }
+.carte-plante .photo { width: 100%; height: 100%; object-fit: cover; }
+.carte-plante .textes { padding: 6px 4px 0; }
+.carte-plante .nom { font-size: 15px; font-weight: 600; }
+.carte-plante .espece { font-size: 12px; color: var(--gris); }
+.carte-plante .etat { display: flex; align-items: center; gap: 6px; padding: 4px; font-size: 12px; font-weight: 500; }
+
+.message { padding: 16px; border-radius: 14px; background: #fff; color: var(--gris); }
+.message.erreur { color: #9b2c2c; }
+
+@media (min-width: 960px) {
+  /* grille du tableau de bord sur ordinateur (12 colonnes, placée comme dans la maquette) */
+  .bord { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
+  .tuile { padding: 20px 22px; border-radius: 22px; }
+  .tuile h2, .t-tete { font-size: 15px; }
+  .t-gros { font-size: 32px; }
+  .t-pied { font-size: 12px; }
+  .t-etat { grid-column: 1 / 4; grid-row: 1 / 3; }
+  .t-etat .t-gros { font-size: 34px; }
+  .t-humidite { grid-column: 4 / 9; grid-row: 1; }
+  .t-temperature { grid-column: 9 / 11; grid-row: 1; }
+  .t-heure { grid-column: 11 / 13; grid-row: 1; }
+  .t-semaine { grid-column: 4 / 9; grid-row: 2; }
+  .t-ar { grid-column: 9 / 13; grid-row: 2; }
+  .t-vent { grid-column: 1 / 4; grid-row: 3 / 5; }
+  .t-uv { grid-column: 4 / 8; grid-row: 3; }
+  .t-arrosage { grid-column: 4 / 8; grid-row: 4; }
+  .t-meteo { grid-column: 8 / 10; grid-row: 3 / 5; justify-content: center; }
+  .t-pluie { grid-column: 10 / 13; grid-row: 3 / 5; }
+  .dashboard .page { max-width: none; padding: 40px clamp(32px, 3.5vw, 64px) 64px; }
+  .titre-mobile { display: none; }
+  .titre-ordi { display: block; }
+  .entete-page { margin-bottom: 26px; }
+  .entete-page h1 { font-size: 44px; }
+  .entete-page .deco { width: 210px; margin-left: 8px; }
+  .entete-page p { font-size: 13px; }
+
+
+
+
+
+
+  .bloc-plantes { display: grid; grid-template-columns: 1fr auto; align-items: end; margin-top: 30px; margin-bottom: 20px; }
+  .bloc-plantes .section-titre { margin: 0; }
+  .bloc-plantes .section-titre h2 { font-size: 40px; }
+  .bloc-plantes .section-titre .deco, .bloc-plantes .section-titre .compte { display: none; }
+  .bloc-plantes .sous-titre { grid-column: 1; margin: 0; font-size: 13px; }
+  .bloc-plantes .filtres { grid-column: 2; grid-row: 1 / 3; margin: 0; }
+  .filtre { padding: 9px 18px; font-size: 14px; }
+  /* 5 colonnes qui prennent toute la largeur, moins quand l'écran est plus étroit */
+  .grille { gap: 20px; grid-template-columns: repeat(auto-fill, minmax(max(190px, calc((100% - 80px) / 5)), 1fr)); }
+  .carte-plante { padding: 10px; gap: 4px; }
+  .carte-plante .visuel { aspect-ratio: 228 / 170; }
+  .carte-plante .nom { font-size: 16px; }
+  .carte-plante .espece { font-size: 13px; }
+}
+
+/* =====================================================================
+   Fiche d'une plante
+   ===================================================================== */
+.fiche-page { padding: 0; max-width: none; }
+.vue-plante {
+  position: relative; height: 332px; background: linear-gradient(180deg, #dcebdf 0%, #f3f5f0 100%);
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding-bottom: 40px;
+}
+.vue-plante a-scene { position: absolute !important; inset: 40px 0 34px; width: 100% !important; height: calc(100% - 74px) !important; cursor: grab; }
+.vue-plante a-scene:active { cursor: grabbing; }
+.vue-plante .aide { position: relative; font-size: 11px; color: var(--gris); }
+.retour-rond {
+  position: absolute; z-index: 2; top: 58px; left: 20px; width: 40px; height: 40px; border-radius: 50%; background: #fff;
+  display: grid; place-items: center; box-shadow: var(--ombre);
+}
+.retour-rond svg { width: 20px; height: 20px; fill: none; stroke: var(--texte); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.fiche {
+  position: relative; margin-top: -26px; padding: 22px 24px 28px; background: #fff; border-radius: 28px 28px 0 0;
+  display: flex; flex-direction: column; gap: 18px; min-height: 540px;
+}
+.fiche .titre { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.fiche .titre h1 { font-family: var(--titre); font-weight: 400; font-size: 30px; line-height: 1.1; }
+.fiche .titre .deco { width: 110px; }
+.fiche .titre .gauche { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fiche .sous { color: var(--gris); font-size: 13px; margin-top: -8px; }
+.pastille { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px; background: var(--vert-pale); color: var(--vert); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.pastille[data-sol="dry"] { background: #fbeedf; color: #9a5413; }
+.pastille[data-sol="wet"] { background: #e2eefb; color: #1d5ea8; }
+.pastille[data-sol="unknown"] { background: #eef0ed; color: var(--gris); }
+
+.jauge .ligne { display: flex; justify-content: space-between; font-size: 14px; font-weight: 600; }
+.jauge .ligne .valeur { color: var(--vert); }
+.jauge .barre { position: relative; height: 10px; margin: 8px 0; border-radius: 5px; background: #eef1ec; }
+.jauge .zone { position: absolute; top: 0; bottom: 0; border-radius: 5px; background: #bfe0cb; }
+.jauge .curseur { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--vert); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+.jauge[data-sol="dry"] .curseur { background: var(--sec); }
+.jauge[data-sol="wet"] .curseur { background: var(--humide); }
+.jauge .bornes { display: flex; justify-content: space-between; font-size: 11px; color: var(--gris); }
+.jauge .bornes .milieu { color: var(--vert); font-weight: 500; }
+
+.tuiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tuile-mesure { padding: 12px 14px; border-radius: 14px; background: var(--fond); min-height: 80px; }
+.tuile-mesure small { display: block; font-size: 12px; color: var(--gris); margin-bottom: 6px; }
+.tuile-mesure strong { font-size: 22px; font-weight: 700; }
+.courbe-fiche { padding: 14px 16px 10px; border-radius: 14px; background: var(--fond); }
+.courbe-fiche h2, .a-propos h2 { font-size: 14px; font-weight: 600; }
+.courbe-fiche .en-direct { font-size: 11px; padding: 4px 8px; }
+.courbe-fiche svg { display: block; width: 100%; height: 56px; margin-top: 8px; }
+.courbe-fiche polyline { fill: none; stroke: var(--vert); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.a-propos p { font-size: 13px; line-height: 1.55; color: var(--gris); margin: 6px 0 10px; }
+.puces { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.puce { padding: 8px 12px; border-radius: 12px; border: 1px solid var(--bord); }
+.puce small { display: block; font-size: 11px; color: var(--gris); }
+.puce strong { font-size: 13px; font-weight: 600; }
+.fiche .notes { font-size: 13px; line-height: 1.5; color: var(--gris); }
+.fiche .espace { flex: 1; }
+
+@media (min-width: 960px) {
+  .fiche-page { display: flex; gap: 28px; padding: 40px; height: 100vh; }
+  .vue-plante { flex: 1; height: auto; border-radius: 28px; overflow: hidden; padding-bottom: 32px; }
+  .vue-plante a-scene { inset: 0 0 60px; height: calc(100% - 60px) !important; }
+  .vue-plante .aide { font-size: 13px; }
+  .retour-rond { top: 24px; left: 24px; width: 44px; height: 44px; }
+  .fiche { width: 460px; flex: none; margin: 0; border-radius: 28px; padding: 36px; gap: 24px; min-height: 0; overflow: auto; }
+  .fiche .titre h1 { font-size: 40px; }
+}
+
+/* =====================================================================
+   Mode AR
+   ===================================================================== */
+body.mode-ar { overflow: hidden; background: #000; }
 /* MindAR injecte le flux caméra dans le parent de la scène, en z-index -2 :
    #ar doit créer son propre contexte d'empilement, sinon la vidéo passe derrière la page. */
 #ar { position: fixed; inset: 0; overflow: hidden; isolation: isolate; }
 #ar a-scene { position: absolute; inset: 0; width: 100%; height: 100%; }
 
-.retour, #statut {
-  position: fixed; left: 12px; padding: 8px 14px; border-radius: 999px;
-  background: rgba(14, 21, 18, .75); color: #fff; text-decoration: none;
+/* Page d'accueil (page logo de la maquette) */
+body.accueil { background: #1d6b43; }
+#accueil {
+  position: fixed; inset: 0; display: flex; flex-direction: column;
+  background: linear-gradient(180deg, #2f9d63 0%, #1d6b43 100%); color: #fff;
 }
-.retour { top: 12px; }
-#statut { bottom: 24px; left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; }
-#statut[hidden] { display: none; }
+#accueil .logo { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; animation: apparait .8s ease-out both; }
+@keyframes apparait { from { opacity: 0; transform: translateY(12px); } }
+#accueil .logo img { width: 160px; }
+#accueil .logo h1 { font-family: var(--titre); font-weight: 400; font-size: 70px; line-height: 1; margin-top: -6px; }
+#accueil .frise { height: 42px; background: url(img/frise.svg) repeat-x left bottom / auto 42px; }
+#accueil .action { background: #fff; padding: 20px 24px max(28px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+#accueil .bouton-camera {
+  display: flex; align-items: center; justify-content: center; width: 100%; max-width: 380px; height: 52px; border-radius: 14px;
+  border: 1px solid var(--bord); background: #fff; color: var(--vert); font-weight: 600; font-size: 16px; box-shadow: 0 4px 16px rgba(23, 33, 26, .12);
+}
+#accueil .bouton-camera { gap: 10px; }
+#accueil .bouton-camera svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; }
+#accueil .action small { font-size: 11px; color: var(--gris); text-align: center; }
+#accueil .lien { font-size: 13px; color: var(--vert); font-weight: 600; }
+@media (min-width: 960px) {
+  #accueil .logo img { width: 220px; }
+  #accueil .logo h1 { font-size: 96px; }
+  #accueil .action { padding: 36px 24px 44px; }
+}
 
-#panneau {
-  position: fixed; left: 12px; right: 12px; bottom: 12px; max-height: 45vh; overflow: auto;
-  padding: 12px 16px; border-radius: 16px; background: rgba(14, 21, 18, .8); color: #eaf5ee;
+/* Barre du haut */
+.barre-ar { position: fixed; z-index: 20; top: 16px; left: 16px; right: 16px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+.barre-ar > * { pointer-events: auto; }
+.choix-plantes { position: relative; }
+.choix-plantes select {
+  appearance: none; -webkit-appearance: none; height: 39px; padding: 0 38px 0 16px; border: 0; border-radius: 99px;
+  background: #fff; color: var(--texte); font: 600 14px 'Inter', sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, .12);
 }
-#panneau[hidden] { display: none; }
-#panneau .carte { background: transparent; padding: 6px 0 6px 12px; margin-top: 8px; }
+.choix-plantes::after {
+  content: ''; position: absolute; right: 16px; top: 15px; width: 7px; height: 7px; pointer-events: none;
+  border-right: 2px solid var(--texte); border-bottom: 2px solid var(--texte); transform: rotate(45deg);
+}
+
+/* Recherche du tracker (cadre de visée) */
+#visee {
+  position: fixed; z-index: 5; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
+  pointer-events: none; transition: opacity .3s;
+}
+#visee[hidden] { display: flex; opacity: 0; }
+#visee .cadre { width: min(64vw, 360px); aspect-ratio: 1; border-radius: 18px; border: 3px dashed rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .08); }
+#statut {
+  display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 14px; background: #fff;
+  font-size: 15px; font-weight: 600; box-shadow: 0 4px 16px rgba(0, 0, 0, .15); max-width: calc(100vw - 32px); text-align: center;
+}
+#statut svg { width: 20px; height: 20px; flex: none; fill: none; stroke: var(--vert); stroke-width: 1.8; }
+#statut.erreur { color: #9b2c2c; }
+
+/* Panneau des mesures : tiroir en bas (téléphone), panneau à droite (ordinateur) */
+#panneau {
+  position: fixed; z-index: 15; left: 0; right: 0; bottom: 0; max-height: 58vh; display: flex; flex-direction: column;
+  background: #fff; border-radius: 24px 24px 0 0; box-shadow: 0 -6px 24px rgba(0, 0, 0, .18);
+  transform: translateY(0); transition: transform .3s ease-out;
+}
+#panneau[hidden] { display: flex; transform: translateY(110%); }
+#panneau .poignee { width: 44px; height: 5px; border-radius: 3px; background: #cfd5cc; margin: 10px auto 0; border: 0; padding: 0; }
+#panneau .tete { display: flex; justify-content: space-between; align-items: center; padding: 10px 20px 14px; gap: 10px; }
+#panneau .tete h2 { font-family: var(--titre); font-weight: 400; font-size: 30px; line-height: 1.1; }
+#panneau .tete h2 small { display: block; font-family: 'Inter', sans-serif; font-size: 12px; color: var(--gris); }
+#panneau .basculer { display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; color: var(--gris); font-size: 14px; font-weight: 500; white-space: nowrap; }
+#panneau .basculer::after { content: ''; width: 7px; height: 7px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg) translateY(-3px); }
+#panneau.replie .basculer::after { transform: rotate(-135deg) translateY(-2px); }
+#panneau .corps { overflow: auto; padding: 0 20px 24px; display: flex; flex-direction: column; gap: 14px; }
+#panneau.replie .corps { display: none; }
+#panneau .info { font-size: 12px; color: var(--gris); }
+#panneau .moyennes { display: flex; gap: 10px; }
+#panneau .moyennes div { flex: 1; padding: 10px 14px; border-radius: 12px; background: var(--vert-pale); }
+#panneau .moyennes small { display: block; font-size: 11px; color: var(--vert); font-weight: 500; }
+#panneau .moyennes strong { font-size: 18px; }
+#panneau .liste { display: flex; flex-direction: column; gap: 8px; }
+
+.ligne-plante { display: flex; align-items: center; gap: 12px; padding: 10px 14px 10px 10px; border-radius: 14px; background: var(--fond); }
+.ligne-plante[hidden] { display: none; }
+.ligne-plante .vignette { width: 48px; height: 48px; border-radius: 10px; background: var(--vert-pale); overflow: hidden; flex: none; }
+.ligne-plante .vignette img { width: 100%; height: 100%; object-fit: cover; transform: scale(1.35); }
+.ligne-plante .textes { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.ligne-plante strong { font-size: 15px; }
+.ligne-plante small { font-size: 12px; color: var(--gris); }
+.ligne-plante .etat { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; white-space: nowrap; }
+
+@media (min-width: 960px) {
+  .barre-ar { top: 40px; left: 40px; right: 40px; }
+  #panneau { left: auto; right: 24px; top: 24px; bottom: 24px; width: 400px; max-height: none; border-radius: 24px; box-shadow: -6px 0 24px rgba(0, 0, 0, .18); }
+  #panneau[hidden] { transform: translateX(120%); }
+  #panneau.replie { top: auto; width: 380px; }
+  #panneau .poignee { display: none; }
+  #panneau .tete { padding: 24px 28px 16px; }
+  #panneau .corps { padding: 0 28px 28px; }
+  body.panneau-ouvert .barre-ar { right: 464px; }
+}
+
+/* La frise du titre va jusqu'au bout de la ligne (jusqu'à « En direct ») */
+.entete-page .titre-mobile, .entete-page .titre-ordi { flex: 1; min-width: 0; }
+.entete-page h1 { display: flex; align-items: center; gap: 12px; }
+.entete-page h1 .frise-anim { flex: 1; width: auto; min-width: 60px; margin: 0 12px 0 0; }
+.entete-page .en-direct { flex: none; }
+.section-titre h2 { display: flex; align-items: center; gap: 10px; flex: 1; }
+.section-titre h2 .frise-anim { flex: 1; width: auto; min-width: 60px; margin-right: 12px; }
+@media (min-width: 960px) {
+  .entete-page h1 .frise-anim { margin-right: 24px; }
+  .bloc-plantes .section-titre h2 .frise-anim { display: inline-block; }
+  .bloc-plantes { grid-template-columns: 1fr auto; column-gap: 24px; }
+}
+
+@media (min-width: 960px) {
+  /* frise des grands titres plus épaisse, comme dans la maquette */
+  .entete-page h1 .frise-anim, .bloc-plantes .section-titre h2 .frise-anim { height: 22px; --h: 22px; }
+}
+
+/* Détail d'une plante touchée dans l'AR */
+.detail { display: flex; flex-direction: column; gap: 10px; padding: 12px; border: 1.5px solid var(--vert); border-radius: 16px; }
+.detail[hidden] { display: none; }
+.detail .pastille { align-self: flex-start; }
+.detail .tuile-mesure { min-height: 0; padding: 10px 12px; }
+.detail .tuile-mesure strong { font-size: 20px; }
+.lien-fiche { font-size: 13px; font-weight: 600; color: var(--vert); text-align: center; padding: 4px; }
+.lien-fiche[hidden] { display: none; }
+.pilule[hidden] { display: none; }
+.ligne-plante { cursor: pointer; }
+.choix-plantes { margin-left: auto; }
+
+/* Tout le jardin */
+.bloc-jardin { margin-top: 36px; }
+.zones .filtre { padding: 7px 12px; font-size: 12px; }
+#jardin .carte-plante .visuel { position: relative; }
+.zone-carte { position: absolute; top: 8px; left: 8px; padding: 3px 8px; border-radius: 99px; background: #fff; font-size: 11px; font-weight: 600; color: var(--gris); }
+.zone-carte.nous { background: var(--vert); color: #fff; }
+#jardin .carte-plante[hidden] { display: none; }
+@media (min-width: 960px) {
+  .bloc-jardin { margin-top: 48px; }
+  .bloc-jardin .filtres { flex-wrap: wrap; justify-content: flex-end; max-width: 760px; }
+}
+
+/* Camembert de pluie : légende + animation (la part foncée tourne puis se pose) */
+.camembert .part { transition: stroke-dasharray 1.4s cubic-bezier(.5, 0, .2, 1); }
+.legende-pluie { color: var(--gris); justify-content: center; margin-top: 4px; }
+.legende-pluie .sec { background: #6fc48e; }
+.legende-pluie .pluie { background: #0d4f2d; }
+.camembert { animation: respire 3s ease-in-out infinite; }
+@keyframes respire { 50% { transform: rotate(-90deg) scale(1.04); } }
+
+/* Mode AR : titre plus gros */
+.t-ar h2 { font-size: 34px; }
+@media (min-width: 960px) { .t-ar h2 { font-size: 40px; } }
+
+/* Arrosage : fond d'eau qui ondule */
+.t-arrosage { background: linear-gradient(180deg, #ffffff 0%, #eaf5fb 100%); }
+.t-arrosage::after, .t-arrosage::before {
+  content: ''; position: absolute; left: 0; right: 0; bottom: -4px; height: 46px; pointer-events: none;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 20' preserveAspectRatio='none'%3E%3Cpath d='M0 10 Q15 0 30 10 T60 10 T90 10 T120 10 V20 H0Z' fill='%23bfe3f2'/%3E%3C/svg%3E") repeat-x 0 100% / 240px 100%;
+  animation: vague 6s linear infinite; opacity: .7;
+}
+.t-arrosage::before { height: 34px; opacity: .5; animation-duration: 9s; animation-direction: reverse; filter: hue-rotate(-10deg); }
+@keyframes vague { to { background-position-x: 240px; } }
+.t-arrosage > * { position: relative; z-index: 1; }
+.t-arrosage .goutte { background: #fff; box-shadow: 0 4px 12px rgba(43, 123, 217, .15); }
+.t-arrosage .goutte svg { fill: #2b7bd9; }
+.t-arrosage[data-besoin="oui"] { background: linear-gradient(180deg, #ffffff 0%, #fdf3e6 100%); }
+.t-arrosage[data-besoin="oui"]::after, .t-arrosage[data-besoin="oui"]::before { filter: hue-rotate(170deg) saturate(.7); }
+.t-arrosage[data-besoin="oui"] .goutte { background: #fff; }
+
+/* Page d'accueil : la frise bouge aussi */
+#accueil .frise { animation: defile-accueil 2.4s linear infinite; }
+@keyframes defile-accueil { to { background-position-x: 42.5936px; } }
+@media (prefers-reduced-motion: reduce) { #accueil .frise, .t-arrosage::after, .t-arrosage::before, .camembert { animation: none; } }
+
+/* =====================================================================
+   Fond plus vivant (tableau de bord et fiches) : taches de lumière vertes
+   qui bougent doucement + grande feuille UVEA en filigrane
+   ===================================================================== */
+body.dashboard, body.fiche-plante { background: #eef3ec; }
+.dashboard .app::before, .fiche-plante .app::before {
+  content: ''; position: fixed; inset: -20%; z-index: -2; pointer-events: none;
+  background:
+    radial-gradient(closest-side at 15% 15%, rgba(111, 196, 142, .35), transparent),
+    radial-gradient(closest-side at 85% 25%, rgba(212, 220, 76, .22), transparent),
+    radial-gradient(closest-side at 70% 85%, rgba(47, 157, 99, .22), transparent),
+    radial-gradient(closest-side at 20% 80%, rgba(191, 227, 242, .35), transparent);
+  animation: lumieres 22s ease-in-out infinite alternate;
+}
+@keyframes lumieres {
+  from { transform: translate(0, 0) rotate(0deg); }
+  to { transform: translate(-4%, 3%) rotate(6deg); }
+}
+.dashboard .app::after, .fiche-plante .app::after {
+  content: ''; position: fixed; right: -60px; bottom: -40px; width: 520px; height: 375px; z-index: -1; pointer-events: none;
+  background: url(img/logo-vert.svg) no-repeat center / contain; opacity: .06;
+  animation: feuille 14s ease-in-out infinite alternate;
+}
+@keyframes feuille { to { transform: rotate(-6deg) translateY(-14px); } }
+/* la barre latérale garde un fond blanc légèrement transparent pour laisser voir le décor */
+@media (min-width: 960px) { .navigation { background: rgba(255, 255, 255, .82); backdrop-filter: blur(10px); } }
+@media (max-width: 959px) { .navigation { background: rgba(255, 255, 255, .92); backdrop-filter: blur(10px); } }
+@media (prefers-reduced-motion: reduce) { .dashboard .app::before, .fiche-plante .app::before, .dashboard .app::after, .fiche-plante .app::after { animation: none; } }
+
+/* Humidité de la semaine sur fond vert */
+.t-semaine { color: #fff; background: radial-gradient(circle at 85% 10%, rgba(255,255,255,.14), transparent 45%), linear-gradient(150deg, #2f9d63 0%, #1d6b43 100%); }
+.t-semaine .t-ligne small { color: var(--menthe); }
+.t-semaine .colonne .barre { background: rgba(255, 255, 255, .55); }
+.t-semaine .colonne:nth-child(odd) .barre { background: rgba(255, 255, 255, .85); }
+.t-semaine .colonne .barre.aujourdhui { background: #d4dc4c; box-shadow: 0 0 0 3px rgba(212, 220, 76, .25), 0 6px 16px rgba(0, 0, 0, .15); }
+.t-semaine .colonne .barre.vide { background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(255,255,255,.5) 4px 5.5px); border: 1px solid rgba(255,255,255,.5); }
+.t-semaine .colonne .bulle { background: #0d4f2d; border-color: #0d4f2d; color: #fff; }
+.t-semaine .colonne .jour { color: var(--menthe); }
+
+/* UV : tous les chiffres de 0 à 11 sous la barre, l'indice actuel en avant */
+.graduation { font-size: 12px; color: var(--gris); }
+.graduation span { width: 1.4em; text-align: center; }
+.graduation span:first-child { text-align: left; }
+.graduation span:last-child { text-align: right; }
+.graduation .actuel { color: #fff; background: #0d4f2d; border-radius: 6px; font-weight: 700; }
+
+/* Mode AR : les gestes (glisser, pincer) servent à bouger le massif, pas à faire défiler la page */
+body.mode-ar, #ar, #ar canvas { touch-action: none; }
+
+/* Bouton « Plantes réelles / Massif 3D » */
+.bascule-mode { margin-left: auto; }
+.bascule-mode[hidden] { display: none; }
+.bascule-mode svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+.bascule-mode[aria-pressed="true"] { background: #d4dc4c; }
+.barre-ar .choix-plantes { margin-left: 0; }
+.barre-ar { gap: 8px; }
+
+/* Tableau de bord : la plante 3D grossit quand on survole ou touche sa carte */
+.carte-plante .photo { transition: transform .35s ease; }
+.carte-plante:hover .photo, .carte-plante.appuye .photo { transform: scale(1.18); }
+
+/* Pages fixes sur téléphone : impossible de glisser sur les côtés ni de zoomer la page */
+html, body { max-width: 100%; overflow-x: hidden; overscroll-behavior-x: none; }
+@supports (overflow: clip) { html, body { overflow-x: clip; } }
+body { touch-action: pan-y; }
+.app, .page, .bord, .grille { max-width: 100%; }
+.page { overflow-x: clip; }
+
+/* Bouton zoom de la caméra */
+.zoom-camera {
+  position: fixed; z-index: 20; left: 16px; top: 66px; width: 48px; height: 48px; border-radius: 50%; border: 0;
+  background: rgba(14, 21, 18, .75); color: #fff; font: 700 14px 'Inter', sans-serif; box-shadow: 0 2px 10px rgba(0, 0, 0, .2);
+}
+.zoom-camera[hidden] { display: none; }
+@media (min-width: 960px) { .zoom-camera { left: 40px; top: 92px; } }
+
+/* Réglage de la hauteur du tracker (mode « Plantes réelles ») */
+.reglage-hauteur {
+  position: fixed; z-index: 20; left: 16px; top: 66px; display: flex; align-items: center; gap: 6px; padding: 5px;
+  border-radius: 99px; background: rgba(14, 21, 18, .75); color: #fff; box-shadow: 0 2px 10px rgba(0, 0, 0, .2);
+}
+.reglage-hauteur[hidden] { display: none; }
+.reglage-hauteur button { width: 38px; height: 38px; border-radius: 50%; border: 0; background: #fff; color: var(--texte); font: 700 20px 'Inter', sans-serif; line-height: 1; }
+.reglage-hauteur span { display: flex; flex-direction: column; align-items: center; padding: 0 4px; }
+.reglage-hauteur small { font-size: 10px; opacity: .8; }
+.reglage-hauteur strong { font-size: 14px; }
+@media (min-width: 960px) { .reglage-hauteur { left: 40px; top: 92px; } }
+
+/* Fiche : la frise reste sur la ligne du nom et s'allonge jusqu'à la pastille */
+.fiche .titre { flex-wrap: nowrap; }
+.fiche .titre .gauche { flex: 1; min-width: 0; flex-wrap: nowrap; }
+.fiche .titre h1 { flex: none; }
+.fiche .titre .frise-anim { flex: 1; width: auto; min-width: 40px; height: 16px; --h: 16px; margin-right: 6px; }
+.fiche .titre .pastille { flex: none; }

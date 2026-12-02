@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>UVEA · Tableau de bord du jardin</title>
+  <meta name="theme-color" content="#f3f5f0">
+  <link rel="stylesheet" href="style.css">
+  <!-- A-Frame 1.5.0 (même version que le mode AR) : il fournit le moteur 3D des plantes -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+</head>
+<body class="dashboard">
+  <div class="app">
+    <div id="nav"></div>
+
+    <main class="page">
+      <header class="entete-page">
+        <div class="titre-mobile">
+          <h1>UVEA <span class="deco frise-anim" aria-hidden="true"></span></h1>
+          <p>Jardin connecté de l'IUT</p>
+        </div>
+        <div class="titre-ordi">
+          <h1>Tableau de bord <span class="deco frise-anim" aria-hidden="true"></span></h1>
+          <p id="sous-titre">Jardin connecté de l'IUT de Béziers · 10 zones · 3 sondes</p>
+        </div>
+        <span class="en-direct"><span class="point"></span>En direct</span>
+      </header>
+
+      <!-- Grille du tableau de bord (maquette Figma) : sondes du sol + station météo du jardin -->
+      <section class="bord" aria-live="polite">
+
+        <a class="tuile t-etat" href="#les-plantes">
+          <span class="t-tete">État du massif</span>
+          <strong class="t-gros" id="stat-forme">— / —</strong>
+          <span class="t-pied"><span class="ico"><svg viewBox="0 0 12 12"><path d="M2.5 6.2l2.3 2.3 4.7-5"/></svg></span>espèces en forme</span>
+          <div class="arc">
+            <svg viewBox="0 0 200 110" aria-hidden="true">
+              <path class="fond" d="M20 100 A80 80 0 0 1 180 100"/>
+              <path id="arc-alerte" class="seg alerte" pathLength="100" d="M20 100 A80 80 0 0 1 180 100"/>
+              <path id="arc-surveiller" class="seg surveiller" pathLength="100" d="M20 100 A80 80 0 0 1 180 100"/>
+              <path id="arc-correct" class="seg correct" pathLength="100" d="M20 100 A80 80 0 0 1 180 100"/>
+            </svg>
+            <div class="valeur"><strong id="pourcentage">—</strong><small>des espèces dans leur zone idéale</small></div>
+          </div>
+          <ul class="legende">
+            <li><span class="pt correct"></span>Correct</li>
+            <li><span class="pt surveiller"></span>À surveiller</li>
+            <li><span class="pt alerte"></span>Alerte</li>
+          </ul>
+        </a>
+
+        <a class="tuile t-humidite" href="#graphique">
+          <div class="t-ligne">
+            <span class="t-tete">Humidité</span>
+            <svg class="courbe" viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden="true"><polyline id="courbe-humidite" points=""/></svg>
+            <strong class="t-gros" id="stat-humidite">—</strong>
+          </div>
+          <span class="t-pied"><span class="ico"><svg viewBox="0 0 12 12"><path d="M6 1.5C4.5 4 3.2 5.6 3.2 7.3a2.8 2.8 0 0 0 5.6 0C8.8 5.6 7.5 4 6 1.5z"/></svg></span><span id="stat-humidite-pied">Zone idéale</span></span>
+        </a>
+
+        <div class="tuile t-temperature">
+          <span class="t-tete">Température</span>
+          <strong class="t-gros" id="stat-temperature">—</strong>
+          <span class="t-pied"><span class="ico"><svg viewBox="0 0 12 12"><path d="M5 2.2a1 1 0 0 1 2 0v4.6a2.2 2.2 0 1 1-2 0z"/></svg></span><span id="stat-sonde">3 sondes</span></span>
+        </div>
+
+        <div class="tuile t-heure">
+          <span class="t-tete">Dernière mesure</span>
+          <strong class="t-gros" id="stat-heure">—</strong>
+          <span class="t-pied"><span class="ico"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.2"/><path d="M6 3.6V6l1.6 1"/></svg></span>Jardin connecté</span>
+        </div>
+
+        <article class="tuile t-semaine" id="graphique">
+          <div class="t-ligne"><h2>Humidité de la semaine</h2><small id="graph-info">moyenne des 3 sondes</small></div>
+          <div class="barres" id="barres"></div>
+        </article>
+
+        <a class="tuile t-ar" href="ar.html">
+          <small>Mode AR</small>
+          <h2>Vos plantes en 3D</h2>
+          <p>Visez le tracker en bois avec votre téléphone</p>
+          <span class="bouton-blanc">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
+            Ouvrir la caméra
+          </span>
+        </a>
+
+        <article class="tuile t-vent">
+          <h2>Direction du vent</h2>
+          <div class="boussole">
+            <svg viewBox="0 0 160 160" aria-hidden="true">
+              <defs><radialGradient id="g-boussole" cx="45%" cy="40%" r="65%"><stop offset="0" stop-color="#2a8a55"/><stop offset="1" stop-color="#0b3d23"/></radialGradient></defs>
+              <circle cx="80" cy="80" r="76" fill="url(#g-boussole)"/>
+              <g class="graduations"></g>
+              <text x="80" y="24">N</text><text x="138" y="85">E</text><text x="80" y="146">S</text><text x="22" y="85">O</text>
+              <g id="fleche-vent"><path d="M80 44 L88 62 L82 60 L82 112 L78 112 L78 60 L72 62 Z" fill="#fff"/></g>
+            </svg>
+          </div>
+          <p class="t-note"><strong id="vent-vitesse">—</strong><span id="vent-texte"></span></p>
+        </article>
+
+        <article class="tuile t-uv">
+          <div class="t-ligne"><h2>UV</h2><small id="uv-texte"></small></div>
+          <div class="jauge-uv"><div class="rempli" id="uv-barre"></div></div>
+          <div class="graduation" id="uv-graduation"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span></div>
+        </article>
+
+        <article class="tuile t-arrosage">
+          <div class="t-ligne"><h2>Arrosage</h2><small id="arrosage-info">selon les sondes et la pluie</small></div>
+          <div class="arrosage">
+            <span class="goutte" id="arrosage-icone" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3C9.5 7 6.5 10.2 6.5 14a5.5 5.5 0 0 0 11 0C17.5 10.2 14.5 7 12 3z"/></svg>
+            </span>
+            <div><strong id="arrosage-titre">—</strong><p id="arrosage-detail"></p></div>
+          </div>
+        </article>
+
+        <article class="tuile t-meteo" id="meteo" data-ciel="soleil">
+          <div class="ciel" aria-hidden="true">
+            <svg class="soleil" viewBox="0 0 64 64"><circle cx="32" cy="32" r="12"/><g class="rayons"><path d="M32 6v8M32 50v8M6 32h8M50 32h8M13.6 13.6l5.7 5.7M44.7 44.7l5.7 5.7M13.6 50.4l5.7-5.7M44.7 19.3l5.7-5.7"/></g></svg>
+            <svg class="lune" viewBox="0 0 64 64"><path d="M40 10a22 22 0 1 0 14 34A18 18 0 0 1 40 10z"/><circle class="etoile" cx="14" cy="14" r="1.6"/><circle class="etoile e2" cx="52" cy="22" r="1.3"/><circle class="etoile e3" cx="20" cy="52" r="1.2"/></svg>
+            <svg class="nuage" viewBox="0 0 64 64"><path d="M20 44h26a10 10 0 0 0 0-20 14 14 0 0 0-27-2 11 11 0 0 0 1 22z"/></svg>
+            <div class="gouttes"><i></i><i></i><i></i><i></i></div>
+          </div>
+          <strong class="horloge" id="horloge">--:--</strong>
+          <p class="t-note"><span id="meteo-texte">—</span><span id="meteo-air"></span></p>
+        </article>
+
+        <article class="tuile t-pluie">
+          <h2>Cumul de pluie</h2>
+          <svg class="camembert" viewBox="0 0 42 42" aria-hidden="true">
+            <circle class="fond" cx="21" cy="21" r="10.5"/>
+            <circle id="pluie-part" class="part" cx="21" cy="21" r="10.5" pathLength="100"/>
+          </svg>
+          <ul class="legende legende-pluie">
+            <li><span class="pt sec"></span>Jours secs</li>
+            <li><span class="pt pluie"></span>Jours de pluie</li>
+          </ul>
+          <p class="t-note"><strong id="pluie-mm">—</strong><span id="pluie-texte">sur 7 jours</span></p>
+        </article>
+      </section>
+
+      <div class="bloc-plantes" id="les-plantes">
+        <div class="section-titre">
+          <h2>Les plantes du jardin <span class="deco frise-anim" aria-hidden="true"></span></h2>
+          <span class="compte" id="compte"></span>
+        </div>
+        <p class="sous-titre" id="derniere"></p>
+        <div class="filtres" role="group" aria-label="Filtrer les plantes">
+          <button class="filtre" data-filtre="toutes" aria-pressed="true">Toutes</button>
+          <button class="filtre" data-filtre="succulentes" aria-pressed="false">Succulentes</button>
+          <button class="filtre" data-filtre="fleuries" aria-pressed="false">Fleuries</button>
+          <button class="filtre" data-filtre="aromatiques" aria-pressed="false">Aromatiques</button>
+        </div>
+      </div>
+
+      <div id="plants" class="grille"></div>
+    </main>
+  </div>
+
+  <script src="plantes3d.js"></script>
+  <script src="commun.js"></script>
+  <script src="dashboard.js"></script>
+</body>
+</html>

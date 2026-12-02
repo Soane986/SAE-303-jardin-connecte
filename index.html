@@ -2,18 +2,34 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Notre coin du jardin</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <title>UVEA · Jardin connecté</title>
+  <meta name="theme-color" content="#2f9d63">
   <link rel="stylesheet" href="style.css">
 </head>
-<body class="dashboard">
-  <header class="entete">
-    <h1 id="titre">Chargement…</h1>
-    <a class="bouton-ar" href="ar.html">Mode AR</a>
-  </header>
-  <main id="plants" class="grille"></main>
-
-  <script src="src/commun.js"></script>
-  <script src="src/dashboard.js"></script>
+<body class="accueil">
+  <!-- Page d'accueil (« page logo » de la maquette Figma) : on arrive ici en ouvrant le site -->
+  <main id="accueil">
+    <div class="logo">
+      <img src="img/logo.svg" alt="">
+      <h1>UVEA</h1>
+    </div>
+    <div class="frise"></div>
+    <div class="action">
+      <a class="bouton-camera" href="ar.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></svg>
+        Ouvrir la caméra
+      </a>
+      <a class="bouton-camera" href="tableau.html">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="3.5" width="7" height="9" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="5" rx="1.5"/><rect x="13.5" y="11.5" width="7" height="9" rx="1.5"/><rect x="3.5" y="15.5" width="7" height="5" rx="1.5"/></svg>
+        Tableau de bord
+      </a>
+      <small>Le navigateur va demander l'accès à la caméra</small>
+    </div>
+  </main>
+  <script>
+    // Garde l'API « au chaud » : le pack sera déjà en cache quand le mode AR s'ouvrira
+    fetch('https://web-mmi2.iutbeziers.fr/~damien.marill/jardin-api/ar/packs/jardin').catch(() => {});
+  </script>
 </body>
 </html>

@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>UVEA · Fiche plante</title>
+  <meta name="theme-color" content="#dcebdf">
+  <link rel="stylesheet" href="style.css">
+  <!-- A-Frame 1.5.0 (même version que le mode AR) : il fournit le moteur 3D des plantes -->
+  <script src="https://aframe.io/releases/1.5.0/aframe.min.js"></script>
+</head>
+<body class="fiche-plante">
+  <div class="app">
+    <div id="nav"></div>
+
+    <main class="page fiche-page">
+      <section class="vue-plante">
+        <a class="retour-rond" href="tableau.html" aria-label="Retour au tableau de bord">
+          <svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>
+        </a>
+        <a-scene id="vue3d" embedded loading-screen="enabled: false" vr-mode-ui="enabled: false" xr-mode-ui="enabled: false"
+          renderer="alpha: true; antialias: true; colorManagement: true" device-orientation-permission-ui="enabled: false">
+          <a-entity light="type: hemisphere; color: #ffffff; groundColor: #8a9a80; intensity: 0.9"></a-entity>
+          <a-entity light="type: directional; intensity: 0.9" position="0.6 1.2 0.8"></a-entity>
+          <a-entity camera="fov: 36" position="0 0.3 0.74" rotation="-12 0 0" look-controls="enabled: false" wasd-controls="enabled: false"></a-entity>
+          <a-entity id="plante" position="0 0 0" tourner-au-doigt></a-entity>
+        </a-scene>
+        <p class="aide">Glisser pour tourner la plante 3D</p>
+      </section>
+
+      <section class="fiche">
+        <div class="titre">
+          <div class="gauche"><h1 id="nom">…</h1><span class="deco frise-anim" aria-hidden="true"></span></div>
+          <span class="pastille" id="pastille"><span class="point"></span><span>…</span></span>
+        </div>
+        <p class="sous" id="sous"></p>
+
+        <div class="jauge" id="jauge">
+          <div class="ligne"><span>Humidité du sol</span><span class="valeur" id="humidite">—</span></div>
+          <div class="barre"><div class="zone" id="zone"></div><div class="curseur" id="curseur"></div></div>
+          <div class="bornes"><span>0 %</span><span class="milieu" id="zone-texte">Zone idéale de l'espèce</span><span id="borne-max">40 %</span></div>
+        </div>
+
+        <div class="tuiles" id="tuiles"></div>
+
+        <div class="courbe-fiche">
+          <div class="t-ligne"><h2>Humidité sur 24 h</h2><span class="en-direct"><span class="point"></span><span id="maj">En direct</span></span></div>
+          <svg viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden="true"><polyline id="courbe-fiche" points=""/></svg>
+        </div>
+
+        <section class="a-propos" id="a-propos" hidden>
+          <h2>À propos de l'espèce</h2>
+          <p id="resume"></p>
+          <div class="puces" id="puces"></div>
+        </section>
+      </section>
+    </main>
+  </div>
+
+  <script src="plantes3d.js"></script>
+  <script src="commun.js"></script>
+  <script src="fiche.js"></script>
+</body>
+</html>
