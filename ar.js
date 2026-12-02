@@ -41,27 +41,29 @@ let cameraChoisie = null;
 // et de chaque plant en % du bac (location.map_x / map_y). 1 m = 10 unités (le tracker fait 10 cm).
 const BAC_LARGEUR_M = 6, BAC_PROFONDEUR_M = 3;
 // Hauteur du centre du tracker au-dessus de la terre (piquet), en mètres.
-// Valeur de départ : elle se règle ensuite sur place avec les boutons − / + (le téléphone s'en souvient).
+// Tous les piquets du jardin sont les mêmes : la valeur est posée ici une fois pour toutes,
+// personne n'a rien à régler sur place.
 const HAUTEUR_TRACKER_M = 0.25;
-let hauteurTracker = HAUTEUR_TRACKER_M;
-try { const h = parseFloat(localStorage.getItem('uvea-hauteur-tracker')); if (h > 0 && h < 2) hauteurTracker = h; } catch (e) { /* rien */ }
+const hauteurTracker = HAUTEUR_TRACKER_M;
 
 // ---------- Précision : le vrai « haut » grâce au capteur d'inclinaison du téléphone ----------
 // MindAR devine mal l'inclinaison d'un petit tracker (et le piquet peut pencher) : quelques degrés
 // d'erreur décalent les repères de plusieurs dizaines de cm à 1 ou 2 m. Le téléphone, lui, sait
 // exactement où est le haut (gravité). On s'en sert pour poser les repères bien à plat sur le sol.
-let hautCamera = null; // direction du haut, dans le repère de la caméra (null = capteur indisponible)
+let hautCamera = null;     // direction du haut, dans le repère de la caméra (null = capteur indisponible)
+let orientationTel = null; // orientation complète du téléphone (pour garder les repères en place quand on bouge)
+const AXE_Z = new THREE.Vector3(0, 0, 1);
+const Q_ECRAN = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); // caméra qui regarde par le dos du téléphone
 function lireInclinaison(e) {
   if (e.beta === null || e.gamma === null) return;
-  const b = THREE.MathUtils.degToRad(e.beta), g = THREE.MathUtils.degToRad(e.gamma);
-  // le haut vu par le téléphone (x vers la droite, y vers le haut du téléphone, z vers nous)
-  let x = -Math.cos(b) * Math.sin(g), y = Math.sin(b);
-  const z = Math.cos(b) * Math.cos(g);
-  // téléphone tourné en paysage : on tourne le résultat comme l'écran
-  const angle = THREE.MathUtils.degToRad((screen.orientation && screen.orientation.angle) || window.orientation || 0);
-  const xs = x * Math.cos(angle) - y * Math.sin(angle), ys = x * Math.sin(angle) + y * Math.cos(angle);
-  x = xs; y = ys;
-  hautCamera = new THREE.Vector3(x, y, z).normalize();
+  const rad = THREE.MathUtils.degToRad;
+  const angleEcran = rad((screen.orientation && screen.orientation.angle) || window.orientation || 0);
+  // même calcul que DeviceOrientationControls de three.js
+  const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rad(e.beta), rad(e.alpha || 0), -rad(e.gamma), 'YXZ'));
+  q.multiply(Q_ECRAN).multiply(new THREE.Quaternion().setFromAxisAngle(AXE_Z, -angleEcran));
+  orientationTel = q;
+  // le haut du monde (y) vu depuis la caméra
+  hautCamera = new THREE.Vector3(0, 1, 0).applyQuaternion(q.clone().invert()).normalize();
 }
 window.addEventListener('deviceorientation', lireInclinaison);
 // sur iPhone il faut demander la permission (après un appui) : on le fait sur le bouton « Plantes réelles »
@@ -70,6 +72,47 @@ function demanderCapteur() {
     DeviceOrientationEvent.requestPermission().catch(() => {});
   }
 }
+// iPhone : la permission doit venir d'un appui de l'utilisateur -> on la demande au premier toucher de l'écran
+window.addEventListener('pointerup', demanderCapteur, { once: true });
+
+// ---------- Les repères restent en place, même quand on bouge le téléphone ----------
+// Le massif 3D et les repères ne sont plus accrochés directement au tracker : ils sont dans un
+// « monde » qui recopie la position du tracker tant que MindAR le voit. Quand le tracker sort de
+// l'écran, on garde sa dernière position et on la corrige avec le gyroscope du téléphone :
+// on peut tourner autour pour regarder toutes les plantes, elles restent à leur place.
+AFRAME.registerComponent('suivi-monde', {
+  init() {
+    this.dernier = new THREE.Matrix4();
+    this.qDepart = new THREE.Quaternion();
+    this.connu = false;
+    this.m = new THREE.Matrix4();
+    this.el.object3D.matrixAutoUpdate = false;
+    this.el.object3D.visible = false;
+  },
+  tick() {
+    const o = this.el.object3D;
+    const ancre = this.ancre && this.ancre.object3D;
+    if (!ancre) return;
+    if (ancre.visible) {
+      // MindAR voit le tracker : on recopie sa position et on note l'orientation du téléphone
+      ancre.updateMatrixWorld(true);
+      this.dernier.copy(ancre.matrixWorld);
+      this.aDepart = Boolean(orientationTel);
+      if (orientationTel) this.qDepart.copy(orientationTel);
+      this.connu = true;
+      o.matrix.copy(this.dernier);
+    } else if (this.connu && orientationTel) {
+      // le gyroscope s'est réveillé après la perte du tracker : on part de maintenant
+      if (!this.aDepart) { this.qDepart.copy(orientationTel); this.aDepart = true; }
+      // tracker hors de l'écran : on compense la rotation du téléphone depuis la dernière vue
+      const tourne = this.qDepart.clone().invert().multiply(orientationTel).invert();
+      o.matrix.multiplyMatrices(this.m.makeRotationFromQuaternion(tourne), this.dernier);
+    }
+    // sans gyroscope (ordinateur) on garde simplement la dernière position
+    o.visible = this.connu && visible === this.cible;
+    o.matrixWorldNeedsUpdate = true;
+  },
+});
 
 // Composant posé sur le conteneur des repères : à chaque image, il le redresse pour que son axe Y
 // soit le vrai haut (gravité) et que son axe Z suive l'avant du tracker, avec un lissage anti-tremblement.
@@ -141,7 +184,7 @@ async function demarrerAR() {
   try {
     const pack = await packPret;
     await scenePrete;
-    for (const cible of pack.targets) scene.append(creerAncre(cible));
+    for (const cible of pack.targets) scene.append(...creerAncre(cible));
     const systeme = scene.systems['mindar-image-system'];
     systeme.imageTargetSrc = pack.mind.file_url;
     systeme.start();
@@ -162,8 +205,13 @@ function creerAncre(cible) {
 
   const ancre = document.createElement('a-entity');
   ancre.setAttribute('mindar-image-target', 'targetIndex: ' + cible.target_index);
+  // le « monde » de ce tracker : il suit le tracker, puis reste en place quand on bouge
+  const monde = document.createElement('a-entity');
+  monde.setAttribute('suivi-monde', '');
+  monde.addEventListener('loaded', () => { const c = monde.components['suivi-monde']; c.ancre = ancre; c.cible = cible; });
+  cible.monde = monde;
   cible.jardin = creerJardin3D(cible, notre);
-  ancre.append(cible.jardin);
+  monde.append(cible.jardin);
   cible.reel = document.createElement('a-entity');
   cible.reel.setAttribute('visible', false);
   cible.reel.setAttribute('sol-reel', '');
@@ -171,14 +219,14 @@ function creerAncre(cible) {
   cible.sol.classList.add('niveau-sol');
   cible.sol.setAttribute('position', '0 ' + (-hauteurTracker * 10) + ' 0');
   cible.reel.append(cible.sol);
-  ancre.append(cible.reel);
+  monde.append(cible.reel);
   creerReperesReels(cible);
   // le nom de la zone sous le tracker
-  ancre.append(...creerBandeau(sansAccents(cible.tracker.name), '#1f7a4d'));
+  monde.append(...creerBandeau(sansAccents(cible.tracker.name), '#1f7a4d'));
 
   ancre.addEventListener('targetFound', () => trackerTrouve(cible));
   ancre.addEventListener('targetLost', () => trackerPerdu(cible));
-  return ancre;
+  return [ancre, monde];
 }
 
 // Repère d'une ancre : origine au centre du tracker, largeur du tracker = 1, +Z sort du bois
@@ -246,7 +294,6 @@ function changerMode(reel) {
     }
   }
   construirePaliers();
-  document.querySelector('#reglage-hauteur').hidden = !reel;
   const bouton = document.querySelector('#mode-reel');
   bouton.setAttribute('aria-pressed', String(reel));
   bouton.querySelector('span').textContent = reel ? 'Massif 3D' : 'Plantes réelles';
@@ -258,16 +305,7 @@ function changerMode(reel) {
 }
 document.querySelector('#mode-reel').addEventListener('click', () => changerMode(!modeReel));
 
-// Réglage de la hauteur du tracker : on monte ou on descend tous les repères de 2 cm
-function changerHauteur(delta) {
-  hauteurTracker = Math.min(1.5, Math.max(0, Math.round((hauteurTracker + delta) * 100) / 100));
-  try { localStorage.setItem('uvea-hauteur-tracker', String(hauteurTracker)); } catch (e) { /* rien */ }
-  document.querySelector('#hauteur-valeur').textContent = Math.round(hauteurTracker * 100) + ' cm';
-  for (const sol of document.querySelectorAll('.niveau-sol')) sol.setAttribute('position', '0 ' + (-hauteurTracker * 10) + ' 0');
-}
-document.querySelector('#hauteur-moins').addEventListener('click', () => changerHauteur(-0.02));
-document.querySelector('#hauteur-plus').addEventListener('click', () => changerHauteur(0.02));
-changerHauteur(0);
+
 
 // ---------- Le massif en 3D ----------
 // Places sur le plateau selon le nombre d'espèces : une seule plante va au milieu
@@ -637,15 +675,8 @@ function trackerTrouve(cible) {
 }
 
 function trackerPerdu(cible) {
-  if (visible !== cible) return;
-  // on attend un peu : un reflet ou un tremblement fait souvent perdre le tracker une fraction de seconde
-  perteEnCours = setTimeout(() => {
-    visible = null;
-    panneau.hidden = true;
-    document.body.classList.remove('panneau-ouvert');
-    visee.hidden = false;
-    statut.textContent = 'Visez un tracker du jardin';
-  }, 1200);
+  // On ne cache plus rien : le massif et les repères restent en place (voir « suivi-monde »),
+  // le panneau reste ouvert. On peut viser un autre tracker pour changer de zone.
 }
 
 // Mise à jour des mesures toutes les minutes tant qu'un tracker est visé
@@ -672,10 +703,16 @@ let objectifUltra = null; // identifiant de l'objectif ultra grand angle, s'il e
 // Cherche l'objectif ultra grand angle parmi les caméras (iPhone : « Back Ultra Wide Camera »)
 async function chercherUltraGrandAngle() {
   try {
-    const appareils = await navigator.mediaDevices.enumerateDevices();
-    const ultra = appareils.find((a) => a.kind === 'videoinput'
-      && /ultra|grand angle|0[.,]5/i.test(a.label) && !/front|avant|face|selfie/i.test(a.label));
-    return ultra ? ultra.deviceId : null;
+    const cameras = (await navigator.mediaDevices.enumerateDevices()).filter((a) => a.kind === 'videoinput');
+    const arriere = cameras.filter((a) => !/front|avant|face|selfie|user/i.test(a.label));
+    // iPhone : l'objectif porte son nom (« Back Ultra Wide Camera », « Caméra arrière ultra grand angle »)
+    const ultra = arriere.find((a) => /ultra|grand angle|0[.,]5/i.test(a.label));
+    if (ultra) return ultra.deviceId;
+    // Android : les objectifs s'appellent « camera2 0, facing back », « camera2 2, facing back »…
+    // l'ultra grand angle est en général le deuxième objectif arrière : on essaie celui-là
+    const actuel = pisteVideo() && pisteVideo().getSettings ? pisteVideo().getSettings().deviceId : null;
+    const autres = arriere.filter((a) => /back|arri|rear|environment/i.test(a.label) && a.deviceId !== actuel);
+    return autres.length ? autres[0].deviceId : null;
   } catch (e) { return null; }
 }
 
@@ -708,6 +745,9 @@ scene.addEventListener('arReady', async () => {
   // mise au point automatique en continu : le tracker reste net quand on recule
   if (cap.focusMode && cap.focusMode.includes('continuous')) {
     piste.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
+  }
+  if (cameraChoisie && piste && piste.getSettings && piste.getSettings().deviceId !== cameraChoisie) {
+    cameraChoisie = null; objectifUltra = false; // cet objectif n'est pas accessible depuis le navigateur
   }
   // l'objectif ultra grand angle n'a pas de zoom à lui : on ne lit le zoom que sur la caméra normale
   if (!cameraChoisie) zoomNatif = cap.zoom ? { min: cap.zoom.min || 1, max: cap.zoom.max || 1 } : { min: 1, max: 1 };
