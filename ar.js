@@ -14,7 +14,9 @@ const ECHELLE_JARDIN = 1.3;
 // (mais plus le téléphone travaille). 1280 x 720 est un bon compromis ; 1920 x 1080 sur un téléphone récent.
 const QUALITE_CAMERA = { largeur: 1280, hauteur: 720 };
 // Paliers du bouton zoom (seulement ceux que la caméra accepte)
-const PALIERS_ZOOM = [1, 1.5, 2, 3];
+const PALIERS_ZOOM = [0.5, 1, 1.5, 2, 3];
+// Caméra choisie (objectif ultra grand angle pour x0,5 sur iPhone) : null = caméra arrière normale
+let cameraChoisie = null;
 
 // ---------- Caméra : meilleure définition ----------
 // MindAR ouvre la caméra sans préciser de définition : beaucoup de téléphones donnent alors une
@@ -26,9 +28,9 @@ const PALIERS_ZOOM = [1, 1.5, 2, 3];
   const original = md.getUserMedia.bind(md);
   md.getUserMedia = async (contraintes) => {
     if (contraintes && contraintes.video && typeof contraintes.video === 'object') {
-      const hd = Object.assign({}, contraintes, {
-        video: Object.assign({}, contraintes.video, { width: { ideal: QUALITE_CAMERA.largeur }, height: { ideal: QUALITE_CAMERA.hauteur } }),
-      });
+      const video = Object.assign({}, contraintes.video, { width: { ideal: QUALITE_CAMERA.largeur }, height: { ideal: QUALITE_CAMERA.hauteur } });
+      if (cameraChoisie) { delete video.facingMode; video.deviceId = { exact: cameraChoisie }; }
+      const hd = Object.assign({}, contraintes, { video });
       try { return await original(hd); } catch (e) { console.warn('définition refusée, réglage de base', e); }
     }
     return original(contraintes);
@@ -237,14 +239,13 @@ function changerMode(reel) {
   modeReel = reel;
   if (reel) {
     demanderCapteur();
-    // le zoom fausse les distances en profondeur : en mode réel on revient à x1
-    if (palier !== 0 && pisteVideo()) {
-      palier = 0;
-      pisteVideo().applyConstraints({ advanced: [{ zoom: paliers[0] }] }).catch(() => {});
-      document.querySelector('#zoom').textContent = 'x1';
+    // le zoom avant fausse les distances en profondeur : en mode réel on revient à x1 (x0,5 reste possible)
+    if (zoomActuel > 1 && pisteVideo()) {
+      zoomActuel = 1;
+      pisteVideo().applyConstraints({ advanced: [{ zoom: 1 }] }).catch(() => {});
     }
   }
-  document.querySelector('#zoom').hidden = reel || paliers.length < 2;
+  construirePaliers();
   document.querySelector('#reglage-hauteur').hidden = !reel;
   const bouton = document.querySelector('#mode-reel');
   bouton.setAttribute('aria-pressed', String(reel));
@@ -662,30 +663,91 @@ function pisteVideo() {
   return video && video.srcObject && video.srcObject.getVideoTracks ? video.srcObject.getVideoTracks()[0] : null;
 }
 
-let paliers = [1], palier = 0;
-scene.addEventListener('arReady', () => {
+// Les paliers du bouton : { z: 0.5, type: 'objectif' } = on passe sur l'objectif ultra grand angle (iPhone)
+//                        { z: 2, type: 'zoom' }       = zoom de la caméra (Android surtout)
+let paliers = [{ z: 1, type: 'zoom' }], palier = 0;
+let zoomNatif = { min: 1, max: 1 };
+let objectifUltra = null; // identifiant de l'objectif ultra grand angle, s'il existe
+
+// Cherche l'objectif ultra grand angle parmi les caméras (iPhone : « Back Ultra Wide Camera »)
+async function chercherUltraGrandAngle() {
+  try {
+    const appareils = await navigator.mediaDevices.enumerateDevices();
+    const ultra = appareils.find((a) => a.kind === 'videoinput'
+      && /ultra|grand angle|0[.,]5/i.test(a.label) && !/front|avant|face|selfie/i.test(a.label));
+    return ultra ? ultra.deviceId : null;
+  } catch (e) { return null; }
+}
+
+function construirePaliers() {
+  paliers = [];
+  for (const z of PALIERS_ZOOM) {
+    if (z >= zoomNatif.min && z <= zoomNatif.max) paliers.push({ z, type: 'zoom' });
+    // l'ultra grand angle demande d'arrêter et relancer MindAR : seulement si MindAR sait le faire
+    else if (z === 0.5 && objectifUltra && typeof scene.systems['mindar-image-system'].stop === 'function') paliers.push({ z, type: 'objectif' });
+  }
+  if (!paliers.some((p) => p.z === 1)) paliers.push({ z: 1, type: 'zoom' });
+  paliers.sort((a, b) => a.z - b.z);
+  // en mode « Plantes réelles » : seulement x0,5 et x1 (le zoom avant fausse les distances)
+  if (modeReel) paliers = paliers.filter((p) => p.z <= 1);
+  const actuel = cameraChoisie ? 0.5 : zoomActuel;
+  palier = Math.max(0, paliers.findIndex((p) => p.z === actuel));
+  majBoutonZoom();
+}
+
+let zoomActuel = 1;
+function majBoutonZoom() {
+  const bouton = document.querySelector('#zoom');
+  bouton.hidden = paliers.length < 2;
+  bouton.textContent = 'x' + String(paliers[palier] ? paliers[palier].z : 1).replace('.', ',');
+}
+
+scene.addEventListener('arReady', async () => {
   const piste = pisteVideo();
-  if (!piste || !piste.getCapabilities) return;
-  const cap = piste.getCapabilities();
+  const cap = piste && piste.getCapabilities ? piste.getCapabilities() : {};
   // mise au point automatique en continu : le tracker reste net quand on recule
   if (cap.focusMode && cap.focusMode.includes('continuous')) {
     piste.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {});
   }
-  // zoom de la caméra : le tracker paraît plus grand, donc il est reconnu de plus loin
-  if (cap.zoom && cap.zoom.max > 1) {
-    paliers = PALIERS_ZOOM.filter((z) => z >= (cap.zoom.min || 1) && z <= cap.zoom.max);
-    if (paliers.length > 1) document.querySelector('#zoom').hidden = false;
-  }
+  // l'objectif ultra grand angle n'a pas de zoom à lui : on ne lit le zoom que sur la caméra normale
+  if (!cameraChoisie) zoomNatif = cap.zoom ? { min: cap.zoom.min || 1, max: cap.zoom.max || 1 } : { min: 1, max: 1 };
+  if (objectifUltra === null) objectifUltra = await chercherUltraGrandAngle();
+  // on revient de l'ultra grand angle vers un zoom avant : on l'applique maintenant
+  if (!cameraChoisie && zoomActuel !== 1 && piste) piste.applyConstraints({ advanced: [{ zoom: zoomActuel }] }).catch(() => {});
+  construirePaliers();
 });
 
+// Change de caméra : MindAR est arrêté puis relancé (il faut viser le tracker à nouveau)
+function redemarrerCamera() {
+  const systeme = scene.systems['mindar-image-system'];
+  try { systeme.stop(); } catch (e) { /* déjà arrêté */ }
+  visee.hidden = false;
+  statut.textContent = 'Changement d\'objectif…';
+  setTimeout(() => { systeme.start(); statut.textContent = 'Visez un tracker du jardin'; }, 300);
+}
+
 document.querySelector('#zoom').addEventListener('click', () => {
-  const piste = pisteVideo();
-  if (!piste) return;
+  if (paliers.length < 2) return;
+  const suivant = paliers[(palier + 1) % paliers.length];
   palier = (palier + 1) % paliers.length;
-  const z = paliers[palier];
-  piste.applyConstraints({ advanced: [{ zoom: z }] })
-    .then(() => { document.querySelector('#zoom').textContent = 'x' + String(z).replace('.', ','); })
-    .catch(() => { document.querySelector('#zoom').hidden = true; });
+  if (suivant.type === 'objectif') {
+    // x0,5 sur iPhone : on passe sur l'objectif ultra grand angle
+    cameraChoisie = objectifUltra;
+    zoomActuel = 1;
+    majBoutonZoom();
+    redemarrerCamera();
+  } else if (cameraChoisie) {
+    // on quitte l'ultra grand angle : retour à la caméra normale (puis zoom si besoin)
+    cameraChoisie = null;
+    zoomActuel = suivant.z;
+    majBoutonZoom();
+    redemarrerCamera();
+  } else {
+    const piste = pisteVideo();
+    if (!piste) return;
+    zoomActuel = suivant.z;
+    piste.applyConstraints({ advanced: [{ zoom: suivant.z }] }).then(majBoutonZoom).catch(() => { zoomActuel = 1; construirePaliers(); });
+  }
 });
 
 scene.addEventListener('arError', () => {
