@@ -737,7 +737,20 @@ function majBoutonZoom() {
   const bouton = document.querySelector('#zoom');
   bouton.hidden = paliers.length < 2;
   bouton.textContent = 'x' + String(paliers[palier] ? paliers[palier].z : 1).replace('.', ',');
+  majCadre();
 }
+
+// Le carré de visée suit la taille du tracker dans l'image : x0,5 = 2 fois plus petit, x2 = 2 fois plus grand.
+// La taille est calculée en pixels (et pas en vw) pour qu'elle ne saute pas quand MindAR recrée la vidéo.
+function majCadre() {
+  const zoom = cameraChoisie ? 0.5 : zoomActuel; // objectif ultra grand angle (iPhone) = x0,5
+  const largeur = window.innerWidth;
+  const base = Math.min(largeur * 0.64, 360); // la taille en x1 (64 % de l'écran, 360 px maximum)
+  const taille = Math.min(base * zoom, largeur * 0.88); // en zoom avant, le carré ne sort jamais de l'écran
+  visee.style.setProperty('--taille-cadre', Math.round(taille) + 'px');
+  document.querySelector('#aide-zoom').hidden = zoom >= 1;
+}
+window.addEventListener('resize', majCadre);
 
 scene.addEventListener('arReady', async () => {
   const piste = pisteVideo();
