@@ -469,7 +469,13 @@ body.accueil { background: #1d6b43; }
   pointer-events: none; transition: opacity .3s;
 }
 #visee[hidden] { display: flex; opacity: 0; }
-#visee .cadre { width: min(64vw, 360px); aspect-ratio: 1; border-radius: 18px; border: 3px dashed rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .08); }
+#visee .cadre { width: var(--taille-cadre, min(64vw, 360px)); transition: width .3s ease-out; aspect-ratio: 1; border-radius: 18px; border: 3px dashed rgba(255, 255, 255, .85); background: rgba(255, 255, 255, .08); }
+/* Message sous le carré en zoom x0,5 */
+.aide-zoom {
+  margin: 0; padding: 8px 14px; border-radius: 12px; background: rgba(14, 21, 18, .75); color: #fff;
+  font-size: 14px; font-weight: 500; max-width: calc(100vw - 48px); text-align: center;
+}
+.aide-zoom[hidden] { display: none; }
 #statut {
   display: flex; align-items: center; gap: 8px; margin: 0; padding: 12px 16px; border-radius: 14px; background: #fff;
   font-size: 15px; font-weight: 600; box-shadow: 0 4px 16px rgba(0, 0, 0, .15); max-width: calc(100vw - 32px); text-align: center;
