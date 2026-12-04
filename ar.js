@@ -1,6 +1,6 @@
 // =====================================================================
 //  UVEA · mode AR (A-Frame 1.5.0 + MindAR 1.2.5 du jardin)
-//  Les 10 trackers du jardin sont reconnus (pack « jardin »).
+//  Les 10 trackers du jardin sont reconnus
 //  Sur chaque tracker : son massif en 3D (plateau + une plante par espèce + étiquettes).
 //  Notre tracker T04 n'affiche que nos 5 plantes ; on touche une plante pour voir ses mesures.
 // =====================================================================
