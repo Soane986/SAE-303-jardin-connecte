@@ -20,6 +20,7 @@
       <a-entity light="type: hemisphere; color: #ffffff; groundColor: #8a9a80; intensity: 0.85"></a-entity>
       <a-entity light="type: directional; color: #ffffff; intensity: 0.9" position="0.6 1.2 0.8"></a-entity>
       <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+      <!-- Une ancre par tracker du pack : ar.js les crée à partir de l'API -->
     </a-scene>
   </div>
 
@@ -51,7 +52,7 @@
     </p>
   </div>
 
-  <!-- Zoom de la caméra -->
+  <!-- Zoom de la caméra (seulement si le téléphone le permet, surtout sur Android) -->
   <button id="zoom" class="zoom-camera" hidden aria-label="Zoom de la caméra">x1</button>
 
 

@@ -177,14 +177,16 @@ function creerLigne(plant) {
   return ligne;
 }
 
-// Barre de navigation : onglets en bas sur téléphone, barre latérale sur ordinateur
-function creerNavigation(actif) {
+// Barre de navigation : onglets en bas sur téléphone, barre latérale sur ordinateur.
+// titre (facultatif) : le titre de la page à la place de la marque UVEA (tableau de bord)
+function creerNavigation(actif, titre) {
   const nav = el('nav', 'navigation');
+  const marque = titre
+    ? `<span class="titre-nav">${titre}</span><span class="deco frise-anim" aria-hidden="true"></span>`
+    : `<span class="logo-texte">UVEA</span><span class="deco frise-anim" aria-hidden="true"></span>
+      <small>Jardin connecté de l'IUT</small>`;
   nav.innerHTML = `
-    <div class="marque">
-      <span class="logo-texte">UVEA</span><span class="deco frise-anim" aria-hidden="true"></span>
-      <small>Jardin connecté de l'IUT</small>
-    </div>
+    <div class="marque${titre ? ' marque-titre' : ''}">${marque}</div>
     <a class="onglet ${actif === 'accueil' ? 'actif' : ''}" href="tableau.html">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
       <span>Accueil</span>

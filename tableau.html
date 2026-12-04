@@ -14,19 +14,14 @@
     <div id="nav"></div>
 
     <main class="page">
+      <!-- Sur téléphone, le titre est ici. Sur ordinateur, il passe dans la barre de gauche
+           pour que toute la grille tienne dans l'écran. -->
       <header class="entete-page">
-        <div class="titre-mobile">
-          <h1>UVEA <span class="deco frise-anim" aria-hidden="true"></span></h1>
-          <p>Jardin connecté de l'IUT</p>
-        </div>
-        <div class="titre-ordi">
-          <h1>Tableau de bord <span class="deco frise-anim" aria-hidden="true"></span></h1>
-          <p id="sous-titre">Jardin connecté de l'IUT de Béziers · 10 zones · 3 sondes</p>
-        </div>
+        <h1>Tableau de bord <span class="deco frise-anim" aria-hidden="true"></span></h1>
         <span class="en-direct"><span class="point"></span>En direct</span>
       </header>
 
-      <!-- Grille du tableau de bord (maquette Figma) : sondes du sol + station météo du jardin -->
+      <!-- Grille « bento » du tableau de bord : sondes du sol + station météo du jardin -->
       <section class="bord" aria-live="polite">
 
         <a class="tuile t-etat" href="#les-plantes">
@@ -49,11 +44,28 @@
           </ul>
         </a>
 
+        <!-- Humidité maintenant + courbe des dernières 24 h, avec les heures en dessous -->
         <a class="tuile t-humidite" href="#graphique">
           <div class="t-ligne">
-            <span class="t-tete">Humidité</span>
-            <svg class="courbe" viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden="true"><polyline id="courbe-humidite" points=""/></svg>
-            <strong class="t-gros" id="stat-humidite">—</strong>
+            <span class="t-tete">Humidité du sol</span>
+            <span class="periode">Dernières 24 h</span>
+          </div>
+          <div class="h-corps">
+            <div class="h-valeur">
+              <strong class="t-gros" id="stat-humidite">—</strong>
+              <small>maintenant</small>
+            </div>
+            <div class="graphe-24h">
+              <div class="trace">
+                <svg viewBox="0 0 200 50" preserveAspectRatio="none" aria-hidden="true">
+                  <defs><linearGradient id="g-aire" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2e9e5b" stop-opacity=".3"/><stop offset="1" stop-color="#2e9e5b" stop-opacity="0"/></linearGradient></defs>
+                  <path id="aire-humidite" class="aire" d=""/>
+                  <polyline id="courbe-humidite" points=""/>
+                </svg>
+                <span class="point-actuel" id="point-humidite" hidden></span>
+              </div>
+              <div class="axe-heures" id="heures-humidite"></div>
+            </div>
           </div>
           <span class="t-pied"><span class="ico"><svg viewBox="0 0 12 12"><path d="M6 1.5C4.5 4 3.2 5.6 3.2 7.3a2.8 2.8 0 0 0 5.6 0C8.8 5.6 7.5 4 6 1.5z"/></svg></span><span id="stat-humidite-pied">Zone idéale</span></span>
         </a>
@@ -70,8 +82,18 @@
           <span class="t-pied"><span class="ico"><svg viewBox="0 0 12 12"><circle cx="6" cy="6" r="4.2"/><path d="M6 3.6V6l1.6 1"/></svg></span>Jardin connecté</span>
         </div>
 
+        <!-- Humidité des 7 derniers jours : une barre par jour, la valeur au-dessus -->
         <article class="tuile t-semaine" id="graphique">
-          <div class="t-ligne"><h2>Humidité de la semaine</h2><small id="graph-info">moyenne des 3 sondes</small></div>
+          <div class="t-ligne">
+            <div>
+              <h2>Humidité de la semaine</h2>
+              <small id="graph-info">en %, moyenne des 3 sondes, jour par jour</small>
+            </div>
+            <div class="s-moyenne">
+              <strong id="moyenne-semaine">—</strong>
+              <span class="periode clair">moyenne 7 jours</span>
+            </div>
+          </div>
           <div class="barres" id="barres"></div>
         </article>
 
@@ -99,10 +121,14 @@
           <p class="t-note"><strong id="vent-vitesse">—</strong><span id="vent-texte"></span></p>
         </article>
 
+        <!-- UV : l'indice en gros + son niveau, puis l'échelle de 0 à 11 en bas de la carte -->
         <article class="tuile t-uv">
-          <div class="t-ligne"><h2>UV</h2><small id="uv-texte"></small></div>
-          <div class="jauge-uv"><div class="rempli" id="uv-barre"></div></div>
-          <div class="graduation" id="uv-graduation"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span></div>
+          <div class="t-ligne"><h2>Indice UV</h2><small id="uv-texte"></small></div>
+          <div class="uv-valeur"><strong class="t-gros" id="uv-valeur">—</strong><span class="uv-niveau" id="uv-niveau"></span></div>
+          <div class="uv-echelle">
+            <div class="jauge-uv"><div class="rempli" id="uv-barre"></div></div>
+            <div class="graduation" id="uv-graduation"><span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span>10</span><span>11</span></div>
+          </div>
         </article>
 
         <article class="tuile t-arrosage">

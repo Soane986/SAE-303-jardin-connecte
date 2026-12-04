@@ -1,7 +1,8 @@
 // =====================================================================
 //  UVEA · tableau de bord commun du jardin connecté
 // =====================================================================
-document.querySelector('#nav').replaceWith(creerNavigation('accueil'));
+// Sur ordinateur, le titre « Tableau de bord » est en haut de la barre de gauche
+document.querySelector('#nav').replaceWith(creerNavigation('accueil', 'Tableau\nde bord'));
 
 // Retour depuis le mode AR : la page arrive par le haut (comme dans le prototype Figma)
 if (document.referrer.includes('ar.html')) document.body.classList.add('depuis-ar');
@@ -81,14 +82,28 @@ async function afficherSemaine(devices) {
       const jour = jours.find((j) => j.date.getTime() === d.getTime());
       if (jour) jour.v = pt.v;
     }
-    const max = Math.max(5, ...jours.map((j) => j.v || 0)) * 1.2;
+    // la moyenne de la semaine, en gros dans l'en-tête de la carte
+    const mesures = jours.filter((j) => j.v !== null).map((j) => j.v);
+    // Hauteur des barres : l'humidité bouge de quelques dixièmes d'un jour à l'autre.
+    // Si les barres partaient de 0 %, elles auraient toutes la même taille. On part donc
+    // juste sous le jour le plus sec : la plus haute barre = le jour le plus humide,
+    // la plus basse fait au moins 25 %. La vraie valeur reste écrite au-dessus de chaque barre.
+    const bas = Math.min(...mesures), haut = Math.max(...mesures);
+    const plancher = bas - Math.max(0.2, (haut - bas) * 0.15);
+    const hauteur = (v) => 25 + 75 * ((v - plancher) / (haut - plancher || 1));
+    document.querySelector('#moyenne-semaine').textContent = mesures.length
+      ? formater(Math.round((mesures.reduce((a, b) => a + b, 0) / mesures.length) * 10) / 10, '%') : '—';
     zone.replaceChildren(...jours.map((j, i) => {
       const col = el('div', 'colonne');
       const barre = el('div', 'barre' + (j.v === null ? ' vide' : '') + (i === 6 ? ' aujourdhui' : ''));
-      barre.style.height = (j.v === null ? 62 : Math.max(18, (j.v / max) * 100)) + '%';
+      barre.style.height = (j.v === null ? 40 : hauteur(j.v)) + '%';
       barre.title = j.date.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' }) + ' : ' + formater(j.v === null ? null : Math.round(j.v * 10) / 10, '%');
-      if (j.v !== null) barre.append(el('span', 'bulle', formater(Math.round(j.v * 10) / 10, '%')));
-      col.append(barre, el('span', 'jour', JOURS[j.date.getDay()]));
+      // la valeur du jour (en %) est toujours écrite au-dessus de sa barre
+      barre.append(el('span', 'bulle', j.v === null ? '—' : formater(Math.round(j.v * 10) / 10)));
+      // sous la barre : la lettre du jour et la date (« Auj. » pour aujourd'hui)
+      const jour = el('span', 'jour');
+      jour.append(el('b', '', i === 6 ? 'Auj.' : JOURS[j.date.getDay()]), el('small', '', String(j.date.getDate())));
+      col.append(barre, jour);
       return col;
     }));
   } catch (erreur) {
@@ -98,18 +113,30 @@ async function afficherSemaine(devices) {
 }
 
 // ---------- Courbe d'humidité des dernières 24 h (carte « Humidité ») ----------
+// L'heure d'une mesure, à l'heure de Paris (l'API donne l'heure UTC) : « 14 h »
+function heureDuPoint(iso) {
+  return new Date(iso).toLocaleTimeString('fr-FR', { hour: '2-digit', timeZone: 'Europe/Paris' });
+}
+
 async function afficherCourbe(devices) {
   try {
-    const valeurs = (await serieMoyenne(devices, 'metric=soil_moisture&from=-24h&interval=1h')).map((p) => p.v);
-    if (valeurs.length < 2) return;
+    const points = await serieMoyenne(devices, 'metric=soil_moisture&from=-24h&interval=1h');
+    if (points.length < 2) return;
+    const valeurs = points.map((p) => p.v);
     const min = Math.min(...valeurs), max = Math.max(...valeurs);
     const marge = Math.max(0.5, (max - min) * 0.25);
-    const pts = valeurs.map((v, i) => {
-      const x = (i / (valeurs.length - 1)) * 200;
-      const y = 46 - ((v - (min - marge)) / (max - min + 2 * marge)) * 42;
-      return x.toFixed(1) + ',' + y.toFixed(1);
-    });
-    document.querySelector('#courbe-humidite').setAttribute('points', pts.join(' '));
+    const xy = valeurs.map((v, i) => [(i / (valeurs.length - 1)) * 200, 46 - ((v - (min - marge)) / (max - min + 2 * marge)) * 42]);
+    const pts = xy.map(([x, y]) => x.toFixed(1) + ',' + y.toFixed(1)).join(' ');
+    document.querySelector('#courbe-humidite').setAttribute('points', pts);
+    // la surface verte sous la courbe
+    document.querySelector('#aire-humidite').setAttribute('d', 'M0,50 L' + pts.split(' ').join(' L') + ' L200,50 Z');
+    // le point « maintenant » au bout de la courbe
+    const point = document.querySelector('#point-humidite');
+    point.style.top = (xy[xy.length - 1][1] / 50) * 100 + '%';
+    point.hidden = false;
+    // 5 heures sous la courbe pour savoir quand c'était
+    const reperes = [0, 0.25, 0.5, 0.75, 1].map((k) => points[Math.round(k * (points.length - 1))].t);
+    document.querySelector('#heures-humidite').replaceChildren(...reperes.map((t) => el('span', '', heureDuPoint(t))));
   } catch (e) { console.error(e); }
 }
 
@@ -205,10 +232,14 @@ async function afficherMeteo() {
     document.querySelector('#vent-texte').textContent = dir === null ? '' :
       'vent de ' + POINTS_CARDINAUX[Math.round(dir / 45) % 8] + (rafale ? ' · rafales ' + formater(Math.round(rafale * 3.6), 'km/h') : '');
 
-    // UV : barre de 0 à 11
+    // UV : l'indice en gros, son niveau dans une pastille de couleur, et la barre de 0 à 11
     const uv = m('UV_index').v;
     document.querySelector('#uv-barre').style.width = (uv === null ? 0 : Math.min(100, (uv / 11) * 100)) + '%';
-    document.querySelector('#uv-texte').textContent = uv === null ? '—' : 'indice ' + formater(uv) + ' · ' + niveauUV(uv);
+    document.querySelector('#uv-texte').textContent = 'station du jardin';
+    document.querySelector('#uv-valeur').textContent = formater(uv);
+    const niveau = document.querySelector('#uv-niveau');
+    niveau.textContent = niveauUV(uv);
+    niveau.dataset.niveau = niveauUV(uv);
     // le chiffre de l'indice actuel est mis en avant sous la barre
     [...document.querySelectorAll('#uv-graduation span')].forEach((s, i) => s.classList.toggle('actuel', uv !== null && Math.round(uv) === i));
 
@@ -331,8 +362,6 @@ async function afficherTableauDeBord() {
     document.querySelector('#stat-heure').textContent = quand;
     document.querySelector('#derniere').textContent = 'Dernière mesure à ' + quand + ' · ' + especes.length + ' espèces';
     document.querySelector('#compte').textContent = especes.length + ' espèces';
-    const zones = new Set(tous.map((p) => p.tracker && p.tracker.slug).filter(Boolean)).size;
-    document.querySelector('#sous-titre').textContent = "Jardin connecté de l'IUT de Béziers · " + zones + ' zones · ' + sondesSol.length + ' sondes';
 
     if (sondesSol.length && !document.querySelector('#barres').children.length) {
       afficherSemaine(sondesSol);

@@ -97,6 +97,9 @@ body.depuis-ar .page { animation: arrive-du-haut .3s ease-out; }
   .marque .logo-texte { font-size: 30px; }
   .marque .deco { display: inline-block; width: 100px; margin-left: 8px; }
   .marque small { display: block; color: var(--gris); font-size: 14px; margin-top: 2px; }
+  /* tableau de bord : le titre de la page à la place de « UVEA », la frise en dessous */
+  .marque-titre .titre-nav { display: block; font-family: var(--titre); font-size: 38px; line-height: 1.02; white-space: pre-line; }
+  .marque-titre .deco { display: block; width: 100%; height: 18px; --h: 18px; margin: 12px 0 0; }
   .onglet { flex-direction: row; gap: 12px; padding: 11px 14px; border-radius: 12px; font-size: 15px; }
   .onglet svg { width: 22px; height: 22px; }
   .onglet.actif { background: var(--vert-pale); font-weight: 600; }
@@ -113,18 +116,28 @@ body.depuis-ar .page { animation: arrive-du-haut .3s ease-out; }
 /* =====================================================================
    Tableau de bord
    ===================================================================== */
+/* Titre « Tableau de bord » (téléphone) : la frise va jusqu'à « En direct » */
 .entete-page { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 13px; }
-.entete-page h1 { font-family: var(--titre); font-weight: 400; font-size: 30px; line-height: 1.1; }
-.entete-page .deco { display: inline-block; width: 120px; margin-left: 4px; vertical-align: middle; }
-.entete-page p { color: var(--gris); font-size: 14px; margin-top: 2px; }
-.titre-ordi { display: none; }
+.entete-page h1 {
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px;
+  font-family: var(--titre); font-weight: 400; font-size: 27px; line-height: 1.1; white-space: nowrap;
+}
+.entete-page h1 .frise-anim { flex: 1; width: auto; min-width: 30px; }
+.entete-page .en-direct { flex: none; }
 
-/* ---------- Grille du tableau de bord ---------- */
-.bord { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+/* ---------- Grille du tableau de bord : style « bento » ----------
+   Des cases rectangulaires peu arrondies (12 px), serrées les unes contre les autres. */
+.bord { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .tuile {
   position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 8px; padding: 16px;
-  border-radius: 20px; background: #fff; box-shadow: var(--ombre); transition: transform .15s ease, box-shadow .15s ease;
+  border-radius: 12px; background: #fff; box-shadow: var(--ombre); transition: transform .15s ease, box-shadow .15s ease;
 }
+/* petite étiquette de période (« Dernières 24 h », « moyenne 7 jours ») */
+.periode {
+  padding: 3px 8px; border-radius: 6px; background: var(--vert-pale); color: var(--vert);
+  font-size: 11px; font-weight: 600; white-space: nowrap;
+}
+.periode.clair { background: rgba(255, 255, 255, .18); color: #fff; }
 /* toutes les cartes du tableau de bord se soulèvent avec une ombre au survol */
 .tuile:hover, .carte-plante:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(23, 33, 26, .12); }
 /* sur téléphone (pas de souris) : le même effet quand on appuie sur la carte */
@@ -165,10 +178,22 @@ body.depuis-ar .page { animation: arrive-du-haut .3s ease-out; }
 .legende .surveiller { background: #cfe5d6; }
 .legende .alerte { background: #0d4f2d; }
 
-/* Humidité avec la courbe des 24 h */
+/* Humidité maintenant + courbe des 24 h, avec les heures en dessous */
 .t-humidite { grid-column: span 2; }
-.courbe { flex: 1; height: 40px; min-width: 60px; }
-.courbe polyline { fill: none; stroke: #1d5c38; stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.h-corps { flex: 1; min-height: 0; display: flex; align-items: stretch; gap: 16px; }
+.h-valeur { display: flex; flex-direction: column; justify-content: center; flex: none; }
+.h-valeur small { font-size: 11px; color: var(--gris); }
+.graphe-24h { flex: 1; min-width: 0; display: grid; grid-template-rows: minmax(44px, 1fr) auto; gap: 4px; }
+.graphe-24h .trace { position: relative; min-height: 0; border-bottom: 1px dashed var(--bord); }
+.graphe-24h svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.graphe-24h .aire { fill: url(#g-aire); }
+.graphe-24h polyline { fill: none; stroke: #1d5c38; stroke-width: 2.5; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.point-actuel {
+  position: absolute; left: 100%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;
+  background: var(--vert-vif); box-shadow: 0 0 0 4px rgba(46, 158, 91, .22); animation: pulse 2s infinite;
+}
+.point-actuel[hidden] { display: none; }
+.axe-heures { display: flex; justify-content: space-between; font-size: 10px; font-weight: 500; color: var(--gris); font-variant-numeric: tabular-nums; }
 
 /* Température : carte vert foncé */
 .t-temperature { color: #fff; background: linear-gradient(160deg, #145c37 0%, #0b3d23 100%); }
@@ -178,18 +203,23 @@ body.depuis-ar .page { animation: arrive-du-haut .3s ease-out; }
 
 /* Humidité de la semaine */
 .t-semaine { grid-column: span 2; }
-.barres { flex: 1; display: flex; gap: 10px; align-items: stretch; margin-top: 8px; min-height: 120px; }
-.colonne { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 8px; }
-.colonne .barre { position: relative; width: 100%; max-width: 34px; border-radius: 99px; background: #6fc48e; transition: height .8s ease; }
+.t-semaine h2 { font-size: 16px; }
+.s-moyenne { display: flex; flex-direction: column; align-items: flex-end; gap: 4px; flex: none; }
+.s-moyenne strong { font-size: 26px; font-weight: 700; line-height: 1; }
+/* place en haut pour les valeurs écrites au-dessus des barres */
+.barres { flex: 1; display: flex; gap: 8px; align-items: stretch; margin-top: 4px; padding-top: 22px; min-height: 190px; }
+.colonne { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
+.colonne .barre { position: relative; width: 100%; max-width: 46px; border-radius: 6px; background: #6fc48e; transition: height .8s ease; }
 .colonne:nth-child(odd) .barre { background: #2a8a55; }
 .colonne .barre.aujourdhui { background: #0d4f2d; }
 .colonne .barre.vide { background: repeating-linear-gradient(135deg, #fff 0 4px, #b9c0b8 4px 5.5px); border: 1px solid #c9cfc7; }
+/* la valeur de chaque jour, toujours visible au-dessus de sa barre */
 .colonne .bulle {
-  position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); padding: 2px 6px; border-radius: 5px;
-  background: #fff; border: 1px solid var(--bord); font-size: 9px; font-weight: 600; white-space: nowrap; opacity: 0; transition: opacity .2s;
+  position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%);
+  font-size: 11px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums;
 }
-.colonne .barre.aujourdhui .bulle, .colonne:hover .bulle { opacity: 1; }
-.colonne .jour { font-size: 10px; color: var(--gris); }
+.colonne .jour { display: flex; flex-direction: column; align-items: center; line-height: 1.15; font-size: 10px; color: var(--gris); }
+.colonne .jour b { font-size: 12px; font-weight: 700; }
 
 /* Mode AR : vagues qui bougent */
 .t-ar { grid-column: span 2; color: #fff; align-items: flex-start; background: linear-gradient(135deg, #1d6b43 0%, #0d4f2d 100%); }
@@ -214,10 +244,22 @@ body.depuis-ar .page { animation: arrive-du-haut .3s ease-out; }
 /* la flèche se place directement sur la direction du vent, sans animation */
 #fleche-vent { transition: none; }
 .t-vent .t-note { align-items: flex-end; text-align: right; }
+/* le vent tient sur une rangée : la boussole à gauche, la vitesse à droite */
+.t-vent { grid-column: span 2; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto minmax(0, 1fr); column-gap: 14px; }
+.t-vent h2 { grid-column: 1 / -1; }
+.t-vent .boussole svg { width: 120px; max-width: none; }
+.t-vent .t-note { align-self: end; }
 
-/* UV */
-.jauge-uv { height: 16px; border-radius: 99px; background: #6fc48e; overflow: hidden; margin-top: 6px; }
-.jauge-uv .rempli { height: 100%; width: 0; border-radius: 99px; background: #0d4f2d; transition: width .8s ease; min-width: 16px; }
+/* UV : l'indice en gros + son niveau en haut, l'échelle de 0 à 11 posée en bas de la carte */
+.uv-valeur { display: flex; align-items: center; gap: 10px; }
+.uv-niveau { padding: 4px 10px; border-radius: 6px; background: var(--vert-pale); color: var(--vert); font-size: 13px; font-weight: 600; }
+.uv-niveau:empty { display: none; }
+.uv-niveau[data-niveau="modéré"] { background: #f4f6d4; color: #6b7314; }
+.uv-niveau[data-niveau="élevé"] { background: #fbeedf; color: #9a5413; }
+.uv-niveau[data-niveau="très élevé"] { background: #fbe3df; color: #a1322a; }
+.uv-echelle { margin-top: auto; display: flex; flex-direction: column; gap: 6px; }
+.jauge-uv { height: 18px; border-radius: 6px; background: #6fc48e; overflow: hidden; }
+.jauge-uv .rempli { height: 100%; width: 0; border-radius: 6px; background: #0d4f2d; transition: width .8s ease; min-width: 18px; }
 .graduation { display: flex; justify-content: space-between; font-size: 13px; font-weight: 500; }
 
 /* Arrosage (conseil calculé) */
@@ -266,7 +308,7 @@ body.depuis-ar .page { animation: arrive-du-haut .3s ease-out; }
 .camembert .part { fill: none; stroke: #0d4f2d; stroke-width: 21; stroke-dasharray: 0 100; transition: stroke-dasharray .8s ease; }
 .t-pluie .t-note { align-items: flex-end; text-align: right; }
 
-.t-vent, .t-pluie, .t-meteo { min-height: 210px; }
+.t-pluie, .t-meteo { min-height: 210px; }
 .t-uv, .t-arrosage { grid-column: span 2; }
 
 /* Mes plantes */
@@ -278,19 +320,19 @@ body.depuis-ar .page { animation: arrive-du-haut .3s ease-out; }
 
 .filtres { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 15px; }
 .filtre {
-  padding: 8px 14px; border-radius: 99px; border: 1px solid var(--bord); background: #fff;
+  padding: 8px 14px; border-radius: 8px; border: 1px solid var(--bord); background: #fff;
   font-size: 13px; font-weight: 600; color: var(--texte);
 }
 .filtre[aria-pressed="true"] { background: var(--vert); border-color: var(--vert); color: #fff; }
 
 .grille { display: grid; gap: 15px 12px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr)); }
 .carte-plante {
-  display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 18px; background: #fff; box-shadow: var(--ombre);
+  display: flex; flex-direction: column; gap: 2px; padding: 8px; border-radius: 12px; background: #fff; box-shadow: var(--ombre);
   transition: transform .15s ease, box-shadow .15s ease;
 }
 .carte-plante:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(23, 33, 26, .1); }
 .carte-plante[hidden] { display: none; }
-.carte-plante .visuel { aspect-ratio: 152 / 92; border-radius: 12px; background: var(--vert-pale); overflow: hidden; display: grid; place-items: center; }
+.carte-plante .visuel { aspect-ratio: 152 / 92; border-radius: 8px; background: var(--vert-pale); overflow: hidden; display: grid; place-items: center; }
 .carte-plante .photo { width: 100%; height: 100%; object-fit: cover; }
 .carte-plante .textes { padding: 6px 4px 0; }
 .carte-plante .nom { font-size: 15px; font-weight: 600; }
@@ -301,36 +343,38 @@ body.depuis-ar .page { animation: arrive-du-haut .3s ease-out; }
 .message.erreur { color: #9b2c2c; }
 
 @media (min-width: 960px) {
-  /* grille du tableau de bord sur ordinateur (12 colonnes, placée comme dans la maquette) */
-  .bord { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 20px; }
-  .tuile { padding: 20px 22px; border-radius: 22px; }
+  /* grille « bento » sur ordinateur : 12 colonnes, 4 rangées
+     ┌──────┬─────────────┬─────┬─────┐
+     │ État │ Humidité 24h│Temp.│Heure│
+     │      ├─────────────┼─────┴─────┤
+     │      │ Humidité    │  Mode AR  │
+     ├──────┤ de la       ├─────┬─────┤
+     │ Vent │ semaine     │Météo│Pluie│
+     ├──────┼─────────────┤     │     │
+     │  UV  │  Arrosage   │     │     │
+     └──────┴─────────────┴─────┴─────┘ */
+  .bord { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+  .tuile { padding: 18px 20px; }
   .tuile h2, .t-tete { font-size: 15px; }
-  .t-gros { font-size: 32px; }
+  .t-gros { font-size: 30px; }
   .t-pied { font-size: 12px; }
   .t-etat { grid-column: 1 / 4; grid-row: 1 / 3; }
-  .t-etat .t-gros { font-size: 34px; }
+  .t-etat .t-gros { font-size: 32px; }
   .t-humidite { grid-column: 4 / 9; grid-row: 1; }
   .t-temperature { grid-column: 9 / 11; grid-row: 1; }
   .t-heure { grid-column: 11 / 13; grid-row: 1; }
-  .t-semaine { grid-column: 4 / 9; grid-row: 2; }
+  .t-semaine { grid-column: 4 / 9; grid-row: 2 / 4; }
   .t-ar { grid-column: 9 / 13; grid-row: 2; }
-  .t-vent { grid-column: 1 / 4; grid-row: 3 / 5; }
-  .t-uv { grid-column: 4 / 8; grid-row: 3; }
-  .t-arrosage { grid-column: 4 / 8; grid-row: 4; }
-  .t-meteo { grid-column: 8 / 10; grid-row: 3 / 5; justify-content: center; }
-  .t-pluie { grid-column: 10 / 13; grid-row: 3 / 5; }
-  .dashboard .page { max-width: none; padding: 40px clamp(32px, 3.5vw, 64px) 64px; }
-  .titre-mobile { display: none; }
-  .titre-ordi { display: block; }
-  .entete-page { margin-bottom: 26px; }
-  .entete-page h1 { font-size: 44px; }
-  .entete-page .deco { width: 210px; margin-left: 8px; }
-  .entete-page p { font-size: 13px; }
-
-
-
-
-
+  .t-vent { grid-column: 1 / 4; grid-row: 3; }
+  .t-uv { grid-column: 1 / 4; grid-row: 4; }
+  .t-arrosage { grid-column: 4 / 9; grid-row: 4; }
+  .t-meteo { grid-column: 9 / 11; grid-row: 3 / 5; justify-content: center; }
+  .t-pluie { grid-column: 11 / 13; grid-row: 3 / 5; }
+  .t-pluie .legende-pluie { flex-direction: column; align-items: flex-start; gap: 4px; }
+  /* le titre est dans la barre de gauche : la grille commence tout en haut */
+  .dashboard .entete-page { display: none; }
+  /* autour de la grille, le même espace qu'entre les cartes (12 px) */
+  .dashboard .page { max-width: none; padding: 12px 12px 48px; }
 
   .bloc-plantes { display: grid; grid-template-columns: 1fr auto; align-items: end; margin-top: 30px; margin-bottom: 20px; }
   .bloc-plantes .section-titre { margin: 0; }
@@ -432,8 +476,7 @@ body.accueil { background: #1d6b43; }
 }
 #accueil .logo { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; animation: apparait .8s ease-out both; }
 @keyframes apparait { from { opacity: 0; transform: translateY(12px); } }
-#accueil .logo img { width: 160px; }
-#accueil .logo h1 { font-family: var(--titre); font-weight: 400; font-size: 70px; line-height: 1; margin-top: -6px; }
+#accueil .logo img { width: min(66vw, 300px); }
 #accueil .frise { height: 42px; background: url(img/frise.svg) repeat-x left bottom / auto 42px; }
 #accueil .action { background: #fff; padding: 20px 24px max(28px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; align-items: center; gap: 10px; }
 #accueil .bouton-camera {
@@ -445,8 +488,7 @@ body.accueil { background: #1d6b43; }
 #accueil .action small { font-size: 11px; color: var(--gris); text-align: center; }
 #accueil .lien { font-size: 13px; color: var(--vert); font-weight: 600; }
 @media (min-width: 960px) {
-  #accueil .logo img { width: 220px; }
-  #accueil .logo h1 { font-size: 96px; }
+  #accueil .logo img { width: 400px; }
   #accueil .action { padding: 36px 24px 44px; }
 }
 
@@ -526,22 +568,14 @@ body.accueil { background: #1d6b43; }
   body.panneau-ouvert .barre-ar { right: 464px; }
 }
 
-/* La frise du titre va jusqu'au bout de la ligne (jusqu'à « En direct ») */
-.entete-page .titre-mobile, .entete-page .titre-ordi { flex: 1; min-width: 0; }
-.entete-page h1 { display: flex; align-items: center; gap: 12px; }
-.entete-page h1 .frise-anim { flex: 1; width: auto; min-width: 60px; margin: 0 12px 0 0; }
-.entete-page .en-direct { flex: none; }
+/* La frise du titre « Les plantes du jardin » va jusqu'au bout de la ligne */
 .section-titre h2 { display: flex; align-items: center; gap: 10px; flex: 1; }
 .section-titre h2 .frise-anim { flex: 1; width: auto; min-width: 60px; margin-right: 12px; }
 @media (min-width: 960px) {
-  .entete-page h1 .frise-anim { margin-right: 24px; }
   .bloc-plantes .section-titre h2 .frise-anim { display: inline-block; }
   .bloc-plantes { grid-template-columns: 1fr auto; column-gap: 24px; }
-}
-
-@media (min-width: 960px) {
   /* frise des grands titres plus épaisse, comme dans la maquette */
-  .entete-page h1 .frise-anim, .bloc-plantes .section-titre h2 .frise-anim { height: 22px; --h: 22px; }
+  .bloc-plantes .section-titre h2 .frise-anim { height: 22px; --h: 22px; }
 }
 
 /* Détail d'une plante touchée dans l'AR */
@@ -633,19 +667,22 @@ body.dashboard, body.fiche-plante { background: #eef3ec; }
 /* Humidité de la semaine sur fond vert */
 .t-semaine { color: #fff; background: radial-gradient(circle at 85% 10%, rgba(255,255,255,.14), transparent 45%), linear-gradient(150deg, #2f9d63 0%, #1d6b43 100%); }
 .t-semaine .t-ligne small { color: var(--menthe); }
-.t-semaine .colonne .barre { background: rgba(255, 255, 255, .55); }
-.t-semaine .colonne:nth-child(odd) .barre { background: rgba(255, 255, 255, .85); }
-.t-semaine .colonne .barre.aujourdhui { background: #d4dc4c; box-shadow: 0 0 0 3px rgba(212, 220, 76, .25), 0 6px 16px rgba(0, 0, 0, .15); }
-.t-semaine .colonne .barre.vide { background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(255,255,255,.5) 4px 5.5px); border: 1px solid rgba(255,255,255,.5); }
-.t-semaine .colonne .bulle { background: #0d4f2d; border-color: #0d4f2d; color: #fff; }
+/* barres blanches bien visibles sur le vert, aujourd'hui en jaune */
+.t-semaine .colonne .barre { background: rgba(255, 255, 255, .92); box-shadow: 0 4px 12px rgba(0, 0, 0, .12); }
+.t-semaine .colonne:nth-child(odd) .barre { background: #fff; }
+.t-semaine .colonne .barre.aujourdhui { background: #d4dc4c; box-shadow: 0 0 0 3px rgba(212, 220, 76, .3), 0 6px 16px rgba(0, 0, 0, .18); }
+.t-semaine .colonne .barre.vide { background: repeating-linear-gradient(135deg, transparent 0 4px, rgba(255,255,255,.5) 4px 5.5px); border: 1px solid rgba(255,255,255,.5); box-shadow: none; }
+.t-semaine .colonne .bulle { color: #fff; }
+.t-semaine .colonne .barre.aujourdhui .bulle { color: #d4dc4c; }
 .t-semaine .colonne .jour { color: var(--menthe); }
+.t-semaine .colonne .jour b { color: #fff; }
 
 /* UV : tous les chiffres de 0 à 11 sous la barre, l'indice actuel en avant */
 .graduation { font-size: 12px; color: var(--gris); }
-.graduation span { width: 1.4em; text-align: center; }
-.graduation span:first-child { text-align: left; }
-.graduation span:last-child { text-align: right; }
-.graduation .actuel { color: #fff; background: #0d4f2d; border-radius: 6px; font-weight: 700; }
+/* chaque chiffre est centré sous sa place sur la barre ; l'indice actuel dans un carré foncé */
+.graduation { margin: 0 -.4em; }
+.graduation span { width: 1.8em; line-height: 1.6; text-align: center; border-radius: 6px; }
+.graduation .actuel { color: #fff; background: #0d4f2d; font-weight: 700; }
 
 /* Mode AR : les gestes (glisser, pincer) servent à bouger le massif, pas à faire défiler la page */
 body.mode-ar, #ar, #ar canvas { touch-action: none; }
@@ -692,3 +729,62 @@ body { touch-action: pan-y; }
 .fiche .titre h1 { flex: 0 1 auto; min-width: 0; overflow-wrap: break-word; }
 .fiche .titre .frise-anim { flex: 1 1 60px; align-self: center; }
 .fiche .titre .pastille { margin-top: 8px; }
+
+/* =====================================================================
+   Ordinateur : toute la grille du tableau de bord tient dans l'écran,
+   avant la ligne de flottaison (les plantes du jardin sont en dessous).
+   Les 4 rangées se partagent la hauteur de l'écran.
+   ===================================================================== */
+@media (min-width: 1200px) and (min-height: 620px) {
+  .bord { height: calc(100vh - 24px); grid-template-rows: repeat(4, minmax(0, 1fr)); }
+  .bord .tuile { min-height: 0; padding: 14px 18px; gap: 6px; }
+  .t-etat .arc { flex: 1 1 0; min-height: 0; width: 100%; max-width: none; margin: 4px 0 0; display: flex; align-items: flex-end; justify-content: center; }
+  .t-etat .arc svg { width: auto; height: 100%; max-width: 100%; }
+  .t-semaine .barres { min-height: 0; }
+  .t-vent .boussole { min-height: 0; }
+  .t-vent .boussole svg { width: auto; height: 100%; max-height: 150px; }
+  .t-pluie .camembert { flex: 1 1 0; min-height: 0; width: auto; height: 100%; max-width: 100%; }
+  .t-ar h2 { font-size: clamp(26px, 2.1vw, 36px); }
+  .t-ar .bouton-blanc { padding: 7px 14px; }
+  .ciel { width: 72px; height: 72px; }
+}
+
+/* =====================================================================
+   Fiche d'une plante : les infos prennent les couleurs du tableau de bord
+   (elles étaient grises) et les cases sont peu arrondies, comme le bento.
+   ===================================================================== */
+.fiche-plante .tuile-mesure {
+  border-radius: 12px; color: #fff;
+  background: radial-gradient(circle at 85% 10%, rgba(255, 255, 255, .14), transparent 45%), linear-gradient(150deg, #2f9d63 0%, #1d6b43 100%);
+}
+.fiche-plante .tuile-mesure small { color: var(--menthe); font-weight: 500; }
+.fiche-plante .courbe-fiche { border-radius: 12px; color: #fff; background: linear-gradient(160deg, #145c37 0%, #0b3d23 100%); }
+.fiche-plante .courbe-fiche polyline { stroke: #d4dc4c; }
+.fiche-plante .courbe-fiche .en-direct { background: rgba(255, 255, 255, .14); color: #fff; }
+.fiche-plante .jauge .barre { background: var(--vert-pale); }
+.fiche-plante .jauge .zone { background: #9fd3b2; }
+.fiche-plante .puce { border: 0; border-radius: 8px; background: var(--vert-pale); }
+.fiche-plante .puce small { color: var(--vert); font-weight: 500; }
+
+/* Température et dernière mesure : le chiffre grandit avec sa carte et se place au milieu,
+   pour ne pas laisser de grand vide (cqi = % de la largeur de la carte) */
+.t-temperature, .t-heure { container-type: inline-size; }
+.t-temperature .t-gros, .t-heure .t-gros { margin: auto 0; line-height: 1; letter-spacing: -.01em; }
+.t-temperature .t-gros { font-size: clamp(26px, 23cqi, 64px); }
+.t-heure .t-gros { font-size: clamp(26px, 28cqi, 72px); }
+
+/* Indice UV : la feuille UVEA en filigrane dans l'espace vide de la carte */
+.t-uv::after {
+  content: ''; position: absolute; right: 6%; top: 50%; width: 46%; aspect-ratio: 165 / 119;
+  transform: translateY(-58%) rotate(-8deg); pointer-events: none;
+  background: url(img/logo-vert.svg) no-repeat center / contain; opacity: .1;
+}
+.t-uv > * { position: relative; z-index: 1; }
+
+/* Mode AR : le titre, le texte et le bouton grandissent avec la carte (cqi = % de sa largeur) */
+.t-ar { container-type: inline-size; }
+.t-ar small { font-size: clamp(13px, 3.8cqi, 17px); }
+.t-ar h2 { font-size: clamp(30px, 11.5cqi, 64px); line-height: 1.05; }
+.t-ar p { font-size: clamp(13px, 3.9cqi, 18px); }
+.t-ar .bouton-blanc { margin-top: 6px; padding: .65em 1.2em; font-size: clamp(14px, 4.2cqi, 19px); }
+.t-ar .bouton-blanc svg { width: 1.2em; height: 1.2em; }
